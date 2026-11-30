@@ -50,17 +50,44 @@ const state = {
   cover: 0,             // how much of the stage the answers sheet hides (phone)
 };
 
+// US25: routes with no stairs, once asked for, stay asked for on this device
+const STEP_FREE_KEY = "sdu-step-free";
+let stepFree = false;
+try { stepFree = localStorage.getItem(STEP_FREE_KEY) === "1"; } catch { /* private mode: off */ }
+function setStepFree(on) {
+  stepFree = on;
+  try { localStorage.setItem(STEP_FREE_KEY, on ? "1" : "0"); } catch { /* kept for this page only */ }
+}
+
 const phone = () => matchMedia("(max-width: 1023px)").matches;
 // a phone held in the hand: the plan fills the screen and the answers are a sheet over it
 const handset = () => matchMedia("(max-width: 767px)").matches;
 const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
 /* ------------------------------------------------------------ API */
+// A failed answer carries the server's own sentence when it has one (US28), so
+// the card says what happened in words, not "500 Internal Server Error".
 async function api(path, options) {
   const res = await fetch(path, options);
   if (res.status === 401) { window.location.replace("/login"); throw new Error("signed out"); }
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    let said = "";
+    try {
+      const { detail } = await res.json();
+      said = typeof detail === "string" ? detail : detail?.message || "";
+    } catch { /* not JSON: a proxy's page */ }
+    const err = new Error(said || `${res.status} ${res.statusText}`);
+    err.said = Boolean(said);
+    throw err;
+  }
   return res.json();
+}
+
+// What a card says when a request failed: the server's sentence, or the connection.
+function failure(err, unreached) {
+  return err.said
+    ? { title: t("The campus server couldn't answer"), summary: err.message }
+    : { title: t("Couldn't reach the campus server"), summary: unreached };
 }
 
 /* ------------------------------------------------------------ bar and services */
@@ -101,8 +128,11 @@ async function loadServices() {
   let services;
   try {
     services = await api("/api/services");
-  } catch {
-    box.closest(".directory").hidden = true;   // the page is optional; the assistant still works
+  } catch (err) {
+    // the list is optional, the assistant still works: it says why the list is empty (US28)
+    $("#dir-summary").textContent = "";
+    box.innerHTML = `<p class="dir-error" role="alert">${icon("alert")}<span>${esc(err.said ? err.message
+      : t("Couldn't load the services ({error}). Reload the page to try again.", { error: err.message }))}</span></p>`;
     return;
   }
   const open = services.filter((svc) => svc.open_now === true).length;
@@ -216,8 +246,7 @@ async function ask(text, record = true) {
     const carried = state.context ? `&context=${encodeURIComponent(state.context)}` : "";
     data = await api(`/api/search?q=${encodeURIComponent(query)}${carried}${record ? "" : "&record=0"}`);
   } catch (err) {
-    data = { kind: "error", title: t("Couldn't reach the campus server"),
-             summary: t("The request didn't go through ({error}). Check your connection and ask again.", { error: err.message }),
+    data = { kind: "error", ...failure(err, t("The request didn't go through ({error}). Check your connection and ask again.", { error: err.message })),
              suggestions: [query] };
   }
   clearTimeout(showPending);
@@ -295,10 +324,24 @@ function tripBody(r, error = null) {
         <button type="submit" class="btn-line">${esc(t("Go"))}</button>
       </div>
       <p class="trip-hint" id="${id}-hint">${esc(t("Change it to any room, and the route is worked out again from there."))}</p>
+      <label class="step-free" for="${id}-sf">
+        <input type="checkbox" id="${id}-sf" name="step_free" role="switch"${(r ? r.step_free : stepFree) ? " checked" : ""}>
+        <span class="sf-track" aria-hidden="true"></span>
+        <span class="sf-text">${icon("lift")}<span><b>${esc(t("Step-free"))}</b> ${esc(t("no stairs, by lift or ramp"))}</span></span>
+      </label>
     </form>`;
   if (error) {
     return `${form}<p class="trip-error" role="alert">${icon("alert")}<span><b>${esc(error.title)}.</b> ${esc(error.summary)}</span></p>
       ${picks(error.suggestions)}`;
+  }
+  if (r.step_free_none) {
+    // US25: no way without stairs; say it, and offer the nearest place of the kind that has one
+    const alt = r.alternative;
+    return `${form}
+    <p class="trip-error sf-none" role="alert">${icon("lift")}<span><b>${esc(t("No step-free route"))}.</b> ${esc(r.summary)}</span></p>
+    ${alt ? `<div class="sf-alt"><p>${esc(r.steps[1])}</p>
+      <button type="button" class="btn-line" data-sf-alt="${esc(alt.ask)}">${icon("ahead")}${esc(t("Show {place} instead", { place: alt.label }))}</button></div>`
+      : `<p class="trip-hint">${esc(r.steps[1] || "")}</p>`}`;
   }
   const floors = r.floors.length > 1
     ? `<div class="trip-floors" role="group" aria-label="${esc(t("Show a floor of the route"))}">${r.floors.map((f, i) =>
@@ -327,16 +370,24 @@ async function loadTrip(card, d, from, via = null) {
   let r;
   try {
     const q = `to=${encodeURIComponent(trip.dataset.to)}${from ? `&from=${encodeURIComponent(from)}` : ""}${
-      via ? `&via=${encodeURIComponent(via)}` : ""}${trip.dataset.lang ? `&lang=${encodeURIComponent(trip.dataset.lang)}` : ""}`;
+      via ? `&via=${encodeURIComponent(via)}` : ""}${trip.dataset.lang ? `&lang=${encodeURIComponent(trip.dataset.lang)}` : ""}${
+      stepFree ? "&step_free=1" : ""}`;
     r = await api(`/api/route?${q}`);
   } catch (err) {
-    r = { kind: "route_error", title: t("Couldn't reach the campus server"),
-          summary: t("The request didn't go through ({error}). Check your connection and try again.", { error: err.message }), suggestions: [] };
+    r = { kind: "route_error", ...failure(err, t("The request didn't go through ({error}). Check your connection and try again.", { error: err.message })),
+          suggestions: [] };
   }
   trip.removeAttribute("aria-busy");
   if (r.kind === "route_error") {
     trip.innerHTML = tripBody(null, r);
     trip.querySelector("input").value = from || "";
+  } else if (r.step_free_none) {
+    // the room stays lit on the plan; no line is drawn, since there is no such way
+    d.directions = null;
+    trip.innerHTML = tripBody(r);
+    state.route = null;
+    state.result = d;
+    if (d.map) openFloor(d.map.floor, { focus: d.map });
   } else {
     d.directions = r;
     trip.innerHTML = tripBody(r);
@@ -363,6 +414,13 @@ function wireTrip(card, d) {
     loadTrip(card, d, value || null);
   });
   trip.querySelectorAll("[data-ask]").forEach((b) => b.addEventListener("click", () => loadTrip(card, d, b.dataset.ask)));
+  // US25: the switch works the route out again, with or without stairs, from the same start
+  const sf = trip.querySelector('input[name="step_free"]');
+  if (sf) sf.addEventListener("change", () => {
+    setStepFree(sf.checked);
+    loadTrip(card, d, trip.querySelector("[data-trip-from] input[name=from]")?.value.trim() || null);
+  });
+  trip.querySelectorAll("[data-sf-alt]").forEach((b) => b.addEventListener("click", () => ask(b.dataset.sfAlt)));
   // another way to a building of the grounds: out by another door, from the same start
   trip.querySelectorAll("[data-via]").forEach((b) => b.addEventListener("click", () =>
     loadTrip(card, d, trip.querySelector("[data-trip-from] input")?.value.trim() || null, b.dataset.via)));
@@ -498,7 +556,79 @@ function foot(d, withMapLink, again = t("Show the route again")) {
   return `<footer class="answer-foot" title="${esc(t("Answered in {ms} ms", { ms: d.elapsed_ms ?? "–" }))}">${
     withMapLink ? `<button type="button" class="btn-line" data-refocus>${icon("pin")}${esc(t("Show on plan"))}</button>` : ""}
     ${starButton(d)}
+    ${reportButton(d)}
     <button type="button" class="btn-text" data-expand>${esc(again)}${icon("down")}</button></footer>`;
+}
+
+/* ------------------------------------------------------------ US27: report a wrong location */
+// What a card's report is about: the service it shows, or its room. Anyone may send one.
+function reportTarget(d) {
+  if (d.kind === "service" && d.service?.service_id) return { kind: "service", target: d.service.service_id };
+  if (d.kind === "room" && d.map?.code && !d.map.site) return { kind: "room", target: d.map.code };
+  return null;
+}
+
+function reportButton(d) {
+  if (!reportTarget(d)) return "";
+  return `<button type="button" class="btn-text report-btn" data-report aria-expanded="false">${icon("flag")}<span>${
+    esc(t("Wrong location?"))}</span></button>`;
+}
+
+let reportSeq = 0;
+function openReport(card, d, button) {
+  let box = card.querySelector(".report");
+  if (box) { box.querySelector("textarea")?.focus(); return; }
+  const id = `report-${++reportSeq}`;
+  box = document.createElement("form");
+  box.className = "report";
+  box.noValidate = true;
+  box.setAttribute("aria-labelledby", `${id}-title`);
+  box.innerHTML = `<h4 class="field-label" id="${id}-title">${icon("flag")}${esc(t("Report a wrong location"))}</h4>
+    <label for="${id}" class="report-lead">${esc(t("What is wrong? Say where {place} really is, or what you found there.", { place: d.title }))}</label>
+    <textarea id="${id}" name="comment" rows="3" maxlength="1000" required
+      placeholder="${esc(t("For example: it is one floor up, next to the stairs"))}"></textarea>
+    <p class="report-msg" role="alert" hidden></p>
+    <div class="report-row">
+      <button type="submit" class="btn-go">${esc(t("Send report"))}</button>
+      <button type="button" class="btn-line" data-report-cancel>${esc(t("Cancel"))}</button>
+    </div>`;
+  card.querySelector(".answer-foot").after(box);
+  button.setAttribute("aria-expanded", "true");
+  const area = box.querySelector("textarea");
+  const msg = box.querySelector(".report-msg");
+  const close = () => { box.remove(); button.setAttribute("aria-expanded", "false"); button.focus(); };
+  box.querySelector("[data-report-cancel]").addEventListener("click", close);
+  area.addEventListener("input", () => { msg.hidden = true; area.removeAttribute("aria-invalid"); });
+  box.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const comment = area.value.trim();
+    if (!comment) {
+      // an empty report is never sent (US27): the form asks for the comment
+      msg.textContent = t("Write what is wrong: where it really is, or what you saw.");
+      msg.hidden = false;
+      area.setAttribute("aria-invalid", "true");
+      area.focus();
+      return;
+    }
+    const send = box.querySelector('button[type="submit"]');
+    send.disabled = true;
+    try {
+      const res = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ ...reportTarget(d), comment }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const said = data.detail;
+        throw Object.assign(new Error(typeof said === "string" ? said : said?.message || `${res.status}`), { said: Boolean(said) });
+      }
+      box.innerHTML = `<p class="report-done" role="status">${icon("check")}<span>${esc(data.message)}</span></p>`;
+      button.remove();
+    } catch (err) {
+      msg.textContent = err.said ? err.message : t("Couldn't send the report ({error}). Try again.", { error: err.message });
+      msg.hidden = false;
+      send.disabled = false;
+    }
+  });
+  area.focus();
 }
 
 function renderCard(d) {
@@ -651,6 +781,8 @@ function renderCard(d) {
   card.querySelectorAll("[data-ask]").forEach((b) => b.addEventListener("click", () => ask(b.dataset.ask)));
   const star = card.querySelector("[data-star]");
   if (star) star.addEventListener("click", () => toggleStar(star.dataset.star, star));
+  const report = card.querySelector("[data-report]");
+  if (report) report.addEventListener("click", () => openReport(card, d, report));
   const refocus = card.querySelector("[data-refocus]");
   if (refocus) refocus.addEventListener("click", () => {
     if (handset()) setSnap("peek");
@@ -1094,7 +1226,7 @@ function paintRoute(layer) {
     el("rect", { class: "tag", x: tagX, y: -15, width: w, height: 30, rx: 4 }, s);
     el("text", { x: tagX + w / 2, y: 1 }, s).textContent = text;
     el("rect", { class: "box", x: -13, y: -13, width: 26, height: 26, rx: 3 }, s);
-    el("use", { href: "#i-stairs", x: -9, y: -9, width: 18, height: 18 }, s);
+    el("use", { href: m.lift ? "#i-lift" : "#i-stairs", x: -9, y: -9, width: 18, height: 18 }, s);
     el("title", {}, s).textContent = m.name;
   });
   const startLine = lines.find(({ leg }) => leg === first);
@@ -1215,7 +1347,7 @@ function showResultOnMap(d) {
     return;
   }
   state.result = d;
-  if (d.directions) { showRoute(d.directions); return; }
+  if (d.directions && !d.directions.step_free_none) { showRoute(d.directions); return; }
   state.route = null;
   openFloor(d.map.floor, { focus: d.map });
 }

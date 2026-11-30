@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Administration · SDU Campus Assistant</title>
+<meta name="description" content="Correct the campus directory: rooms, services and opening hours, and the reports of wrong locations.">
+<script>try{if(!sessionStorage.getItem("sdu-visit")){document.documentElement.style.visibility="hidden";fetch("/api/auth/logout",{method:"POST"}).finally(function(){location.replace("/login?next="+encodeURIComponent(location.pathname+location.search))})}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("sdu-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#2F345C">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css?v=113">
+<link rel="stylesheet" href="/static/auth.css?v=72">
+</head>
+<body class="profile-body">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-steppe" viewBox="0 0 24 24"><path d="M2.5 17.5h19M5 21h14"/><path d="M7 17.5a5 5 0 0 1 10 0"/><path d="M12 6.5V9M6 9.5l1.6 1.6M18 9.5l-1.6 1.6"/></symbol>
+  <symbol id="i-violet" viewBox="0 0 24 24"><path d="M12 3.5c3.4 4.3 5.75 7.4 5.75 10.25a5.75 5.75 0 0 1-11.5 0C6.25 10.9 8.6 7.8 12 3.5z"/><path d="M9.3 14.2a2.8 2.8 0 0 0 2.4 2.6"/></symbol>
+  <symbol id="i-device" viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17zM9 20h6M12 16v4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17v.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6 4 11l5 5"/><path d="M4 11h10a6 6 0 0 1 0 12h-2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="brand" href="/" aria-label="SDU Campus Assistant, back to the map">
+    <span class="mark"><img src="/static/img/sdu-mark.png" alt=""></span>
+    <span class="brand-text">
+      <span class="brand-name">Campus Assistant</span>
+      <span class="brand-sub">SDU University</span>
+    </span>
+  </a>
+  <div class="bar-end">
+    <div class="theme-switch lang-switch" data-lang-switch></div>
+    <div class="theme-switch" data-theme-switch></div>
+    <a class="icon-btn back" href="/"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg><span>Back to the map</span></a>
+  </div>
+</header>
+
+<main class="events-main admin-main">
+  <section class="directory" aria-labelledby="ad-title">
+    <h1 class="section-title" id="ad-title">Administration</h1>
+    <p class="dir-intro">Correct a room, a service or its opening hours here. A change is saved in the database and the search, the plan and the services page use it at once.</p>
+
+    <div class="ad-tabs" role="tablist" aria-label="What to correct">
+      <button type="button" class="chip" role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Reports<span class="ad-count" id="ad-open"></span></button>
+      <button type="button" class="chip" role="tab" id="tab-rooms" aria-controls="panel-rooms" aria-selected="false">Rooms</button>
+      <button type="button" class="chip" role="tab" id="tab-services" aria-controls="panel-services" aria-selected="false">Services and hours</button>
+    </div>
+    <p class="form-error" id="ad-error" role="alert" hidden></p>
+
+    <div class="ad-panel" role="tabpanel" id="panel-reports" aria-labelledby="tab-reports">
+      <div class="ad-panel-head">
+        <p class="dir-intro">Wrong locations people reported from the answers. Correct the room or service, then mark the report done.</p>
+        <label class="ad-toggle"><input type="checkbox" id="rp-resolved"> Show the ones already done</label>
+      </div>
+      <ul class="ad-list" id="rp-list" aria-live="polite"></ul>
+    </div>
+
+    <div class="ad-panel" role="tabpanel" id="panel-rooms" aria-labelledby="tab-rooms" hidden>
+      <div class="ad-search">
+        <label class="field-label" for="rm-q">Find a room</label>
+        <input id="rm-q" type="search" maxlength="80" placeholder="A code, a name or a purpose" autocomplete="off">
+      </div>
+      <p class="ad-meta" id="rm-meta"></p>
+      <ul class="ad-list" id="rm-list"></ul>
+    </div>
+
+    <div class="ad-panel" role="tabpanel" id="panel-services" aria-labelledby="tab-services" hidden>
+      <ul class="ad-list" id="sv-list"></ul>
+    </div>
+  </section>
+</main>
+
+<dialog class="sch-dialog" id="rm-dialog" aria-labelledby="rm-title">
+  <div class="sch-dialog-band"><span id="rm-title">Correct a room</span><button type="button" class="sch-close" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form class="sch-dialog-body ev-form" id="rm-form" novalidate autocomplete="off">
+    <p class="ef-note" id="rm-where"></p>
+    <div class="field" id="rm-field-name">
+      <label for="rm-name">Name</label>
+      <input id="rm-name" type="text" maxlength="80" required>
+      <p class="hint" id="rm-name-was"></p>
+    </div>
+    <div class="field" id="rm-field-purpose">
+      <label for="rm-purpose">Purpose <span class="ef-hint">what it is used for; the search finds it by this</span></label>
+      <input id="rm-purpose" type="text" maxlength="160">
+      <p class="hint" id="rm-purpose-was"></p>
+    </div>
+    <div class="field" id="rm-field-type">
+      <label for="rm-type">Kind of room</label>
+      <select id="rm-type"></select>
+    </div>
+    <p class="form-error" id="rm-error" role="alert" hidden></p>
+    <div class="tt-actions">
+      <button type="submit" class="btn-go" id="rm-submit">Save</button>
+      <button type="button" class="btn-line" id="rm-undo" hidden><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo the correction</button>
+      <button type="button" class="btn-line" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sch-dialog" id="sv-dialog" aria-labelledby="sv-title">
+  <div class="sch-dialog-band"><span id="sv-title">Correct a service</span><button type="button" class="sch-close" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form class="sch-dialog-body ev-form" id="sv-form" novalidate autocomplete="off">
+    <div class="field" id="sv-field-name">
+      <label for="sv-name">Name</label>
+      <input id="sv-name" type="text" maxlength="80" required>
+    </div>
+    <div class="field" id="sv-field-room">
+      <label for="sv-room">Room <span class="ef-hint">where it is; empty if it has no one room</span></label>
+      <input id="sv-room" type="text" list="sv-rooms" maxlength="60" placeholder="D109 or Library">
+      <datalist id="sv-rooms"></datalist>
+    </div>
+    <div class="field" id="sv-field-notes">
+      <label for="sv-notes">Note <span class="ef-hint">optional, shown under its hours</span></label>
+      <textarea id="sv-notes" maxlength="300" rows="2"></textarea>
+    </div>
+    <fieldset class="field ad-hours" id="sv-field-hours">
+      <legend>Opening hours <span class="ef-hint">e.g. 08:30–12:30, 13:30–17:30; empty is closed</span></legend>
+      <div class="ad-days" id="sv-days"></div>
+    </fieldset>
+    <p class="form-error" id="sv-error" role="alert" hidden></p>
+    <div class="tt-actions">
+      <button type="submit" class="btn-go" id="sv-submit">Save</button>
+      <button type="button" class="btn-line" id="sv-undo" hidden><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo the correction</button>
+      <button type="button" class="btn-line" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<script src="/static/i18n.js?v=1"></script>
+<script src="/static/theme.js?v=8"></script>
+<script src="/static/admin.js?v=1"></script>
+</body>
+</html>

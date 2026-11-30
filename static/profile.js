@@ -47,9 +47,21 @@ function showError(message, field) {
 }
 
 async function load() {
-  const res = await fetch("/api/auth/me");
-  if (res.status === 401) { window.location.replace("/login"); return; }
-  const { user } = await res.json();
+  let user;
+  try {
+    const res = await fetch("/api/auth/me");
+    if (res.status === 401) { window.location.replace("/login"); return; }
+    if (!res.ok) throw new Error(`${res.status}`);
+    ({ user } = await res.json());
+  } catch (err) {
+    // never a blank page (US28): say it, and how to try again
+    const box = document.createElement("p");
+    box.className = "form-error page-error";
+    box.setAttribute("role", "alert");
+    box.textContent = t("Couldn't load your profile ({error}). Reload the page to try again.", { error: err.message });
+    document.querySelector("main.profile").prepend(box);
+    return;
+  }
   if (user.role === "visitor") { $("#visitor").hidden = false; return; }
   studentId = user.student_id || "";
   const staff = user.role === "staff";
@@ -71,6 +83,7 @@ async function load() {
   $("#p-id").textContent = user.student_id;
   $("#p-username").value = user.email;
   $("#member").hidden = false;
+  $("#admin-link").hidden = !user.admin;   // US26: only an administrator has the page
   loadTimetable();
   // the timetable used to live here: an old link to it goes to its own page
   if (location.hash === "#timetable") location.replace("/schedule");

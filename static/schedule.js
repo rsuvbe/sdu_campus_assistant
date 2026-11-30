@@ -33,6 +33,7 @@ async function loadWeek() {
   try {
     const [week, rooms] = await Promise.all([fetch("/api/schedule"), fetch("/api/rooms")]);
     if (week.status === 401) { location.replace("/login?next=%2Fschedule"); return; }
+    if (!week.ok || !rooms.ok) throw new Error(`${(week.ok ? rooms : week).status}`);
     classes = (await week.json()).classes;
     $("#tt-rooms").innerHTML = (await rooms.json())
       .map((r) => `<option value="${esc(r.value)}" label="${esc(r.label)}"></option>`).join("");

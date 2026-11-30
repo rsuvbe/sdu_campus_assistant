@@ -159,6 +159,8 @@ ROOM_COLLECTIONS = [
 # Block I has no plan: its east half is copied from Block H, its west half
 # placed from a sketch of the floors. Either way the position is a guess.
 APPROXIMATE_SOURCES = {"approximated_from_H", "sketch"}
+# US26: what an administrator may correct in the browser
+ROOM_EDITABLE = ("name", "purpose", "type")
 
 # A west-side room this close to the corridor stands against the corridor wall.
 # A question that names where the asker starts as well as where they are going
@@ -185,6 +187,14 @@ TRIP_RES = [
 # the main entrance, which is where a route starts unless told otherwise (US14).
 ROUTE_WORDS_RE = re.compile(r"how\s+(?:do|can|should)\s+i\s+get|how\s+to\s+get|directions|\broute\b|"
                             r"\bway\s+to\b|take\s+me|как\s+(?:пройти|дойти|попасть|добраться)|маршрут|дорог")
+# US25: a question that asks for a way with no stairs: "step-free route to F204",
+# "F204 by lift", "without stairs", "в F204 без лестниц", "F204-ке баспалдақсыз"
+STEP_FREE_RE = re.compile(
+    r"\bstep[\s-]*free\b|\b(?:without|no|avoid(?:ing)?)\s+(?:any\s+)?(?:stairs|steps|staircases?)\b|"
+    r"\bwheel\s?chair(?:\s+(?:route|access(?:ible)?))?\b|\baccessible\s+(?:route|way)\b|"
+    r"\b(?:by|using|with|via)\s+(?:the\s+|a\s+)?(?:lift|elevator)\b|"
+    r"без\s+(?:лестниц\w*|ступен\w*)|на\s+(?:инвалидн\w*\s+)?коляске|(?:на|через)\s+лифт\w*|"
+    r"баспалда[қк]сыз|баспалда[қк]\s+жоқ|лифтпен|арбамен", re.I)
 NOT_FOR_CLASSES = {"WC", "WC_STAFF", "WARDROBE", "INFO", "SHOP"}
 # "where is my next class", "my lecture", "следующая пара", "где моя пара"
 NEXT_CLASS_RE = re.compile(r"\b(?:next|upcoming|my)\s+(?:class|lesson|lecture|seminar|lab)\b|"
@@ -379,6 +389,7 @@ class CampusIndex:
         self.building_aliases: list[tuple[str, str]] = []   # (alias, building_id), longest first
         self.named: dict[str, list[dict]] = {}   # normalised name -> rooms that carry it
         self.db_path: Path | None = None
+        self.edits: dict[tuple[str, str], dict] = {}   # US26: (kind, id) -> the corrected fields
         self.event_titles: dict[str, list[dict]] = {}   # normalised title -> its events, earliest first
         self.map = None          # CampusMap, attached after load (see app/main.py)
         self.router = None       # Router, attached after the map (see app/main.py)
@@ -393,9 +404,12 @@ class CampusIndex:
 
     # ------------------------------------------------------------------ load
     @classmethod
-    def load(cls, db_path: str | Path) -> "CampusIndex":
+    def load(cls, db_path: str | Path, edits: list[dict] | None = None) -> "CampusIndex":
+        """The campus of campus.db, with the corrections administrators made laid
+        over it (US26: `edits`, kept in the accounts database)."""
         idx = cls()
         idx.db_path = Path(db_path)
+        idx.edits = {(e["kind"], e["target_id"]): e["fields"] for e in (edits or [])}
         conn = sqlite3.connect(f"file:{Path(db_path)}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
@@ -418,6 +432,8 @@ class CampusIndex:
                                  FROM rooms r JOIN floors f USING (floor_id)"""):
             room = dict(r)
             room["aliases"] = []
+            room["original"] = {f: room[f] for f in ROOM_EDITABLE}
+            room.update(self.edits.get(("room", room["room_id"]), {}))
             room["geo_sheet_id"] = self._geometry_sheet(room)
             room["zone"] = self._zone(room)
             self.rooms.append(room)
@@ -447,6 +463,15 @@ class CampusIndex:
                 words = re.findall(r"[^\W_]+", r["alias"].casefold())
                 if len(words) > 1:
                     self.alias_phrases.append((" ".join(words), r["alias"]))
+        # a corrected name is found by itself, like the alias it replaces (US26)
+        for room in self.rooms:
+            if room["name"] != room["original"]["name"] and room["name"]:
+                key = normalize(room["name"])
+                room["aliases"].append(key)
+                self.by_code.setdefault(key, room)
+                words = re.findall(r"[^\W_]+", room["name"].casefold())
+                if len(words) > 1:
+                    self.alias_phrases.append((" ".join(words), room["name"]))
         # the longest first: "mini red hall" is found before a room called "Red Hall"
         self.alias_phrases.sort(key=lambda p: -len(p[0]))
 
@@ -468,6 +493,21 @@ class CampusIndex:
             self.services[r["service_id"]]["more_rooms"].append(r["room_id"])
         for r in conn.execute("SELECT * FROM service_aliases"):
             self.services[r["service_id"]]["aliases"].append(normalize(r["alias"]))
+        for svc in self.services.values():
+            svc["original"] = {"name": svc["name"], "notes": svc["notes"], "room_id": svc["room_id"],
+                               "hours": {d: list(v) for d, v in svc["hours"].items()}}
+            fields = self.edits.get(("service", svc["service_id"]))
+            if not fields:
+                continue
+            for key in ("name", "notes", "room_id"):
+                if key in fields:
+                    svc[key] = fields[key]
+            if "hours" in fields:
+                # stored as JSON: day numbers are strings there, intervals lists
+                svc["hours"] = {int(d): [tuple(iv) for iv in ivs] for d, ivs in fields["hours"].items() if ivs}
+                svc["hours_confirmed"] = 1
+            if svc["name"] != svc["original"]["name"]:
+                svc["aliases"].append(normalize(svc["name"]))
 
         # kept for one thing: a press on an event's title finds the event again.
         # The events page itself asks the database every time (see events()).
@@ -748,9 +788,13 @@ class CampusIndex:
         written = detect(query)     # the patterns to read it with
         asked = answer_lang(query, lang or current_lang())
         token = ASKED.set(query.strip(" ?.!") if asked != "en" else None)
+        # US25: "without stairs" is how to go, not where: it is taken out of the question
+        step_free = bool(STEP_FREE_RE.search(query))
+        place_words = " ".join(STEP_FREE_RE.sub(" ", query).split()) if step_free else query
         try:
             with use(asked):
-                result = self._answer(rewrite(query, written or asked), now, context, timetable, events)
+                result = self._answer(rewrite(place_words or query, written or asked), now, context,
+                                      timetable, events, step_free)
         finally:
             ASKED.reset(token)
         result["query"] = query
@@ -759,13 +803,19 @@ class CampusIndex:
 
     def _answer(self, query: str, now: datetime | None, context: str | None,
                 timetable: Callable[[], list[dict] | None] | None,
-                events: Callable[[], list[dict]] | None) -> dict:
+                events: Callable[[], list[dict]] | None, step_free: bool = False) -> dict:
         t0 = time.perf_counter()
         if NEXT_CLASS_RE.search(query.lower()):
             result = self._next_class_answer(timetable() if timetable else None, now)
         else:
-            result = (self._event_answer(query, now, events) or self._trip(query, now)
+            result = (self._event_answer(query, now, events) or self._trip(query, now, step_free)
                       or self._site_answer(query) or self._search(query, now, context))
+        if (self.router and step_free and "directions" not in result and self._place_of(result)
+                and not (result.get("map") or {}).get("site")):
+            # asked for a way without stairs: the way is the answer, from the entrance
+            start = result.get("start")
+            result["directions"] = self.step_free_route(
+                self.router.place("room", start) if start else self.entrance(), self._place_of(result))
         if (self.router and "directions" not in result and ROUTE_WORDS_RE.search(query.lower())
                 and (result.get("map") or {}).get("site")):
             from .site import building
@@ -1143,7 +1193,7 @@ class CampusIndex:
         answer["suggestions"] = [ask_text(r) for r in same]
         return best, answer
 
-    def _trip(self, query: str, now: datetime | None) -> dict | None:
+    def _trip(self, query: str, now: datetime | None, step_free: bool = False) -> dict | None:
         """A question that names a start and a destination: the destination's
         answer, with the walk from the start. None when it is not such a question."""
         if not self.router:
@@ -1172,15 +1222,66 @@ class CampusIndex:
         if answer.get("several"):
             # no start to measure from: the first of them, on a card of its own
             answer = self._room_or_service(next(r for r in self.rooms if r["room_number"] == dest["key"]), now)
-        answer["directions"] = self.router.route(origin, dest)
+        answer["directions"] = (self.step_free_route(origin, dest) if step_free
+                                else self.router.route(origin, dest))
         if note:
             answer["directions"]["note"] = " ".join(filter(None, [note, answer["directions"].get("note")]))
         return answer
 
-    def directions(self, to: str, frm: str | None = None, via: str | None = None) -> dict:
+    def step_free_route(self, origin: dict, dest: dict) -> dict:
+        """US25: the walk with no stairs on it. When there is none, the answer says
+        so and offers the nearest place of the same kind that can be reached
+        without a step (`alternative`), or says that none can."""
+        route = self.router.route(origin, dest, step_free=True)
+        if not route.get("step_free_none"):
+            return route
+        alt = self.step_free_alternative(origin, dest)
+        route["alternative"] = alt
+        route["steps"] = [route["summary"],
+                          t("The nearest {kind} you can reach without stairs is {place}, {where}.",
+                            kind=alt["kind"], place=alt["label"], where=alt["where"]) if alt else
+                          t("No other place of that kind can be reached without stairs either.")]
+        route["step_floors"] = [origin["floor"]] * len(route["steps"])
+        return route
+
+    def step_free_alternative(self, origin: dict, dest: dict) -> dict | None:
+        """The nearest room like `dest` that a step-free walk from `origin` reaches:
+        another of the same name (a restroom, a study space), else another of the
+        same kind and purpose (a laboratory, a lecture hall)."""
+        room = next((r for r in self.rooms if r["room_number"] == dest.get("key")), None)
+        if not room or not self.router:
+            return None
+        if is_named(room) and len(self.named.get(normalize(base_name(room["name"])), [])) > 1:
+            like = self.named[normalize(base_name(room["name"]))]
+            kind = t(base_name(room["name"])).lower()
+        elif room["type"] in ROOM_TYPES and room["type"] != "ROOM":
+            like = [r for r in self.rooms if r["type"] == room["type"]
+                    and (r.get("purpose") or "") == (room.get("purpose") or "")]
+            kind = t(ROOM_TYPES[room["type"]]).lower()
+        else:
+            return None
+        best, best_d = None, math.inf
+        for other in like:
+            if other is room or other["source"] in APPROXIMATE_SOURCES:
+                continue
+            place = self.router.place("room", other["room_number"])
+            if not place or not self.router.step_free_place(place):
+                continue
+            d = self.router.distance(origin, place, step_free=True)
+            if d < best_d:
+                best, best_d = other, d
+        if not best:
+            return None
+        return {"code": best["room_number"], "label": spoken(best), "ask": ask_text(best), "kind": kind,
+                "where": t("floor {floor} of {building}", floor=best["floor_number"],
+                           building=self.building_name(best["building_id"]))}
+
+    def directions(self, to: str, frm: str | None = None, via: str | None = None,
+                   step_free: bool = False) -> dict:
         """GET /api/route: the walk to a place, from the main entrance unless a
         start is given (US14: the start can be any room). A building of the grounds
-        or a spot like the Wi-Fi Zone goes by a door of floor 1 (`via` picks one)."""
+        or a spot like the Wi-Fi Zone goes by a door of floor 1 (`via` picks one).
+        `step_free` (US25): no stairs on the way."""
         from .site import find_place
         found = find_place(PLACE_FILLER_RE.sub("", (to or "").strip()))
         if found:
@@ -1202,7 +1303,7 @@ class CampusIndex:
             dest, _ = self._nearest_of_several(origin, dest_answer["several"], None)
         else:
             dest, _ = self._nearest_of_name(origin, dest, None, PLACE_FILLER_RE.sub("", (to or "").strip()))
-        return self.router.route(origin, dest)
+        return self.step_free_route(origin, dest) if step_free else self.router.route(origin, dest)
 
     @staticmethod
     def _bad_start(frm: str | None, failed: dict | None) -> dict:

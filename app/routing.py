@@ -36,6 +36,12 @@ MAIN_ENTRANCE = "EXIT_F1_MAIN"
 # One flight of stairs, as a length of corridor (plan pixels). Most of a flight's
 # cost is the climb, so a stairwell only wins when it saves real walking.
 STAIR_COST = 160.0
+# A lift ride (US25), as a length of corridor: the wait is most of it, so an
+# ordinary route takes the stairs and only a step-free one rides.
+LIFT_COST = 360.0
+LIFT_FLOOR_COST = 40.0
+# landmarks that join floors without a step: a lift, or a ramp between levels
+STEP_FREE_LINKS = ("elevator", "ramp")
 CLEAR = 9.0             # how far an open-floor path keeps from a room's corner
 SAMPLE = 9.0            # spacing of the indoor checks along a step
 OPEN_REACH = 560.0      # longest single straight step across open floor
@@ -264,6 +270,7 @@ class Router:
         self.corridor_blocks: dict[int, list] = {}
         self.spines: dict[int, dict] = {}
         self.stairs: dict[str, dict] = {}        # node -> {core, name}
+        self.lifts: dict[str, dict] = {}         # node -> {core, name, kind}: lifts and ramps (US25)
         self.unreached: list[str] = []           # rooms the graph could not join (tests keep it empty)
         self._geo: dict[int, _Floor] = {}
         self._lobby_centre: dict[int, tuple[float, float]] = {}
@@ -406,7 +413,7 @@ class Router:
             if fl["floor_number"] != floor:
                 continue
             for lm in items:
-                if lm["type"] not in ("exit", "stairs"):
+                if lm["type"] not in ("exit", "stairs") + STEP_FREE_LINKS:
                     continue
                 at = self.map.to_map(fl["sheet_id"], lm["x"], lm["y"])
                 if at is None:
@@ -500,6 +507,9 @@ class Router:
                 return
         if kind == "exit":
             self.exits[lm["landmark_id"]] = {"name": lm["name"], "node": nid}
+        elif kind in STEP_FREE_LINKS:
+            # one lift is the marks of the same name on each floor it stops at
+            self.lifts[nid] = {"core": f"lift:{lm['name']}", "name": lm["name"], "kind": kind, "block": block}
         else:
             # one staircase is the marks of the same name on each floor it joins
             core = ("lobby" if "lobby" in lm["name"] else f"wing:{block}" if "far end" in lm["name"]
@@ -702,6 +712,14 @@ class Router:
             for a, b in zip(nodes, nodes[1:]):
                 fa, fb = self.nodes[a]["floor"], self.nodes[b]["floor"]
                 self._edge(a, b, "stairs", cost=STAIR_COST * abs(fb - fa))
+        lifts: dict[str, list] = {}
+        for nid, info in self.lifts.items():
+            lifts.setdefault(info["core"], []).append(nid)
+        for nodes in lifts.values():
+            nodes.sort(key=lambda n: self.nodes[n]["floor"])
+            for a, b in zip(nodes, nodes[1:]):
+                fa, fb = self.nodes[a]["floor"], self.nodes[b]["floor"]
+                self._edge(a, b, "lift", cost=LIFT_COST + LIFT_FLOOR_COST * abs(fb - fa))
 
     # -------------------------------------------------------------- routing
     def place(self, kind: str, key: str) -> dict | None:
@@ -718,11 +736,17 @@ class Router:
                     "floor": room["floor_number"], "building_id": room["building_id"]}
         return None
 
-    def distance(self, a: dict, b: dict) -> float:
-        path = self._shortest(a["node"], b["node"])
+    def distance(self, a: dict, b: dict, step_free: bool = False) -> float:
+        path = self._shortest(a["node"], b["node"], step_free)
         return path[0] if path else math.inf
 
-    def _shortest(self, src: str, dst: str):
+    def step_free_place(self, place: dict) -> bool:
+        """A place a wheelchair can reach once at its door: not a room marked as
+        having steps (rooms.step_free = 0, a raked hall reached by stairs)."""
+        room = self.rooms.get(place["key"]) if place["kind"] == "room" else None
+        return not room or bool(room.get("step_free", 1))
+
+    def _shortest(self, src: str, dst: str, step_free: bool = False):
         best = {src: (0.0, None, None)}
         heap = [(0.0, src)]
         done = set()
@@ -737,6 +761,9 @@ class Router:
                 # a room is a destination, not a corridor: never walk through one
                 if self.nodes[m]["kind"] == "room" and m != dst:
                     continue
+                # US25: a step-free walk never takes a flight of stairs
+                if step_free and edge["kind"] == "stairs":
+                    continue
                 if m not in best or cost + c < best[m][0]:
                     best[m] = (cost + c, n, edge)
                     heapq.heappush(heap, (cost + c, m))
@@ -749,15 +776,24 @@ class Router:
             nodes.append(prev)
         return best[dst][0], nodes[::-1], edges[::-1]
 
-    def route(self, start: dict, end: dict) -> dict:
-        """The walk from one place to another, as steps and as lines on the plan."""
-        base = {"kind": "route", "from": self._public(start), "to": self._public(end)}
+    def route(self, start: dict, end: dict, step_free: bool = False) -> dict:
+        """The walk from one place to another, as steps and as lines on the plan.
+        `step_free` (US25): no stairs anywhere on it, only lifts and ramps; when
+        there is no such walk the answer says so (`step_free_none`)."""
+        base = {"kind": "route", "from": self._public(start), "to": self._public(end), "step_free": step_free}
         if start["node"] == end["node"]:
             here = t("You're already at {place}.", place=end["label"])
             return {**base, "steps": [here], "step_floors": [end["floor"]], "signs": [],
                     "legs": [], "stairs": [], "floors": [end["floor"]], "note": None,
                     "summary": here}
-        found = self._shortest(start["node"], end["node"])
+        found = self._shortest(start["node"], end["node"], step_free) if (
+            not step_free or self.step_free_place(end)) else None
+        if not found and step_free:
+            return {**base, "steps": [], "step_floors": [], "signs": [], "legs": [], "stairs": [], "floors": [],
+                    "note": None, "step_free_none": True,
+                    "summary": t("There's no step-free way from {start} to {end}: every way there "
+                                 "takes stairs, and the plans show no lift or ramp on it.",
+                                 start=start["label"], end=end["label"])}
         if not found:
             return {**base, "steps": [], "step_floors": [], "signs": [], "legs": [], "stairs": [], "floors": [],
                     "note": None, "summary": t("There's no walk on the plans from {start} to {end}.",
@@ -788,10 +824,12 @@ class Router:
         for a, b in zip(nodes, nodes[1:]):
             na, nb = self.nodes[a], self.nodes[b]
             if na["floor"] != nb["floor"]:
+                lift = a in self.lifts
+                link = self.lifts if lift else self.stairs
                 marks.append({"floor": na["floor"], "x": na["x"], "y": na["y"], "mark": list(na["mark"]),
-                              "to": nb["floor"], "name": t(self.stairs[a]["name"])})
+                              "to": nb["floor"], "name": t(link[a]["name"]), "lift": lift})
                 marks.append({"floor": nb["floor"], "x": nb["x"], "y": nb["y"], "mark": list(nb["mark"]),
-                              "to": na["floor"], "name": t(self.stairs[b]["name"]), "arrive": True})
+                              "to": na["floor"], "name": t(link[b]["name"]), "arrive": True, "lift": lift})
         approx = [p["label"] for p in (start, end) if p["kind"] == "room"
                   and self.rooms[p["key"]]["source"] in APPROXIMATE_SOURCES]
         note = (t("Block I isn't digitised yet, so the last part of this route is a best guess.")
@@ -942,6 +980,22 @@ class Router:
                 i += 1
                 continue
 
+            if kind == "lift":
+                # US25: the lift (or ramp) is gone to from wherever the last step ended
+                up, to_floor = self._stairs_change(legs, i)
+                info = self.lifts[leg["nodes"][0]]
+                signs.append({"icon": "lift", "text": t("Floor {n}", n=to_floor)})
+                text = (t("Go to the {lift} and take it {up} to floor {floor}.", lift=t(info["name"]),
+                          up=t(up), floor=to_floor) if info["kind"] == "elevator" else
+                        t("Take the {lift} {up} to floor {floor}.", lift=t(info["name"]), up=t(up), floor=to_floor))
+                if leaving:
+                    text = t("Leave {start}. {step}", start=label, step=text)
+                say(text)
+                state["floor"] = state["cur"] = to_floor
+                leaving, heading = False, None
+                i += 1
+                continue
+
             if kind == "stairs":
                 up, to_floor = climb(i)
                 say(t("Take the {stairs} {up} to floor {floor}.", stairs=t(self.stairs[leg["nodes"][0]]["name"]),
@@ -1027,7 +1081,7 @@ class Router:
                     leaving, heading = False, None
                     i += 2
                     continue
-                to_end = last["kind"] in ("wing_end", "stairs")
+                to_end = last["kind"] in ("wing_end", "stairs") + STEP_FREE_LINKS
                 values = {"start": label, "turn": turned(turn), "block": block}
                 if to_end:
                     if leaving:

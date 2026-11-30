@@ -21,7 +21,12 @@ import logging
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -29,7 +34,7 @@ from .auth import (GUEST, MAX_CLASSES, RESET_MINUTES, ROLE_VISITOR, SESSION_COOK
                    clean_class, clean_event, database_url, default_db_path, normalise_email, seed_account)
 from . import i18n
 from .ics import timetable_calendar
-from .engine import CampusIndex, campus_now
+from .engine import CampusIndex, campus_now, normalize, shown_code, shown_name
 from .floorplan import CampusMap
 from .routing import Router
 from .mailer import mail_configured, send_reset_link
@@ -52,12 +57,22 @@ PUBLIC_URL = (os.environ.get("CAMPUS_PUBLIC_URL")
 RESET_SENT = ("If an account exists for that address, a link to choose a new password is on "
               "its way. It works once, for {n} minutes.")
 
-index = CampusIndex.load(DB_PATH)
-campus_map = CampusMap(index)
-index.attach_map(campus_map)
-router = Router(index, campus_map)
-index.attach_router(router)
 users = UserStore(default_db_path(BASE_DIR), database_url())
+
+
+def build_campus(edits: list[dict]) -> tuple[CampusIndex, CampusMap, Router]:
+    """The campus of campus.db with the administrators' corrections laid over it
+    (US26), its drawing and its route graph. About a quarter of a second."""
+    idx = CampusIndex.load(DB_PATH, edits)
+    drawing = CampusMap(idx)
+    idx.attach_map(drawing)
+    walks = Router(idx, drawing)
+    idx.attach_router(walks)
+    return idx, drawing, walks
+
+
+_campus_stamp = {"stamp": users.edits_stamp(), "checked": time.monotonic()}
+index, campus_map, router = build_campus(users.campus_edits())
 seeded = seed_account(users, os.environ.get("CAMPUS_SEED_ACCOUNT", ""),
                       os.environ.get("CAMPUS_SEED_NAME"))
 
@@ -68,6 +83,29 @@ app = FastAPI(
 )
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
                    allow_headers=["*"])
+
+
+# US28: how long the answers take. Every response says it (Server-Timing, which a
+# browser's network panel shows), and the search and route answers are logged, so
+# the times on the live site can be read back (tools/measure.py records them).
+TIMED = {"/api/search", "/api/route"}
+timing_log = logging.getLogger("campus.timing")
+
+
+@app.middleware("http")
+async def campus_and_timing(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and path != "/api/health":
+        await run_in_threadpool(fresh_campus)     # US26: another instance's corrections
+    started = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = f"app;dur={ms:.1f}"
+    if path in TIMED:
+        timing_log.info("%s %.0f ms %s", path, ms, response.status_code)
+    return response
+
+
 # every request is answered in the interface language its `sdu-lang` cookie names (US21)
 app.add_middleware(i18n.LanguageMiddleware)
 
@@ -104,7 +142,7 @@ def is_admin(user: dict | None) -> bool:
 
 def require_admin(user: dict = Depends(require_account)) -> dict:
     if not is_admin(user):
-        raise HTTPException(status_code=403, detail=i18n.t("Only the site's administrators can change events."))
+        raise HTTPException(status_code=403, detail=i18n.t("Only the site's administrators can do this."))
     return user
 
 
@@ -124,6 +162,38 @@ def added_events() -> list[dict]:
 
 def _events_changed() -> None:
     _added_cache["rows"] = None
+
+
+# ------------------------------------------------- US26: the campus, corrected
+# A correction saved here rebuilds the campus at once; another server instance
+# notices within CAMPUS_FRESH seconds (one small query, at most once that often).
+CAMPUS_FRESH = 30.0
+
+
+def reload_campus() -> None:
+    """Rebuild the campus with the corrections now on file and put it in place of
+    the old one. The objects stay the same ones, so everything that holds them
+    (the events' place finder, the tests) sees the new campus."""
+    stamp = users.edits_stamp()
+    idx, drawing, walks = build_campus(users.campus_edits())
+    index.__dict__.update(idx.__dict__)
+    campus_map.__dict__.update(drawing.__dict__)
+    router.__dict__.update(walks.__dict__)
+    index.map, index.router = campus_map, router
+    campus_map._index = index
+    router.index, router.map = index, campus_map
+    _campus_stamp.update(stamp=stamp, checked=time.monotonic())
+
+
+def fresh_campus() -> None:
+    if time.monotonic() - _campus_stamp["checked"] < CAMPUS_FRESH:
+        return
+    _campus_stamp["checked"] = time.monotonic()
+    try:
+        if users.edits_stamp() != _campus_stamp["stamp"]:
+            reload_campus()
+    except Exception:      # the accounts database is away: keep answering from what is loaded
+        logging.getLogger("campus").exception("could not check the campus corrections")
 
 
 news_feed = NewsFeed()
@@ -383,10 +453,13 @@ def route(to: str = Query(..., min_length=1, max_length=200,
           lang: str | None = Query(None, max_length=2,
                                    description="The language of the question the route belongs to "
                                                "(US22); the interface's when left out."),
+          step_free: bool = Query(False, description="US25: a way with no stairs on it, by lifts and "
+                                                     "ramps only; `step_free_none` and an `alternative` "
+                                                     "when there is none."),
           user: dict = Depends(current_user)):
     """Step-by-step walking directions between two places, drawn on the plans too."""
     with i18n.use(lang or i18n.current()):
-        return index.directions(to, frm, via)
+        return index.directions(to, frm, via, step_free)
 
 
 @app.get("/api/map", tags=["map"])
@@ -406,6 +479,240 @@ def sheets(user: dict = Depends(current_user)):
 def services(user: dict = Depends(current_user)):
     """Campus services with an open/closed status computed in Almaty time."""
     return index.service_list()
+
+
+# ------------------------------------------------ US27: report a wrong location
+class ReportForm(BaseModel):
+    kind: str = Field("room", max_length=10)
+    target: str = Field("", max_length=60)
+    comment: str = Field("", max_length=2000)
+
+
+REPORT_COMMENT_MAX = 1000
+
+
+def report_target(kind: str, target: str) -> tuple[str, str, str] | None:
+    """(kind, id, the name shown) of a room or service of the directory, or None."""
+    if kind == "service":
+        svc = index.services.get((target or "").strip())
+        return ("service", svc["service_id"], svc["name"]) if svc else None
+    room = index.directory_room(target) if kind == "room" else None
+    return ("room", room["room_number"], shown_name(room)) if room else None
+
+
+@app.post("/api/reports", tags=["reports"], status_code=201)
+def add_report(form: ReportForm, user: dict = Depends(current_user)):
+    """Tell the administrators that a room or a service is shown in the wrong place
+    (US27). Anyone may, a visitor too. The room or service must be one of the
+    directory, and the comment must say what is wrong."""
+    found = report_target(form.kind, form.target)
+    comment = " ".join(form.comment.split())
+    problems = {}
+    if not found:
+        problems["target"] = i18n.t("Pick the room or service the report is about.")
+    if not comment:
+        problems["comment"] = i18n.t("Write what is wrong: where it really is, or what you saw.")
+    elif len(comment) > REPORT_COMMENT_MAX:
+        problems["comment"] = i18n.t("Keep it under {n} characters.", n=REPORT_COMMENT_MAX)
+    if problems:
+        field = next(iter(problems))
+        raise HTTPException(status_code=400, detail={"field": field, "message": problems[field],
+                                                     "problems": problems})
+    kind, target_id, label = found
+    users.add_report(kind, target_id, label, comment,
+                     None if user["role"] == ROLE_VISITOR else user["user_id"])
+    return {"ok": True, "message": i18n.t("Thank you. The administrators will check it and put the plan right.")}
+
+
+# ------------------------------------------------- US26: the administrator's page
+class RoomEdit(BaseModel):
+    name: str = Field("", max_length=200)
+    purpose: str = Field("", max_length=400)
+    type: str = Field("", max_length=20)
+
+
+class ServiceEdit(BaseModel):
+    name: str = Field("", max_length=200)
+    notes: str = Field("", max_length=1000)
+    room: str = Field("", max_length=60)
+    # day of the week (0 = Monday) -> its opening intervals, ["08:30", "12:30"]
+    hours: dict[str, list[list[str]]] = Field(default_factory=dict)
+
+
+NAME_MAX, PURPOSE_MAX, NOTES_MAX, INTERVALS_MAX = 80, 160, 300, 3
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _bad(field: str, message: str) -> HTTPException:
+    return HTTPException(status_code=400, detail={"field": field, "message": message})
+
+
+def _admin_room(room: dict) -> dict:
+    return {"code": room["room_number"], "shown": shown_code(room), "block": room["building_id"],
+            "floor": room["floor_number"], "name": room["name"] or "", "purpose": room.get("purpose") or "",
+            "type": room["type"] or "", "edited": ("room", room["room_id"]) in index.edits,
+            "original": room["original"]}
+
+
+def _admin_service(svc: dict) -> dict:
+    by_id = {r["room_id"]: r for r in index.rooms}
+    room = by_id.get(svc.get("room_id"))
+    original_room = by_id.get(svc["original"]["room_id"])
+    hours = {str(d): [list(iv) for iv in ivs] for d, ivs in sorted(svc["hours"].items())}
+    original = {**svc["original"], "room": original_room["room_number"] if original_room else "",
+                "hours": {str(d): [list(iv) for iv in ivs] for d, ivs in sorted(svc["original"]["hours"].items())}}
+    original.pop("room_id")
+    return {"service_id": svc["service_id"], "name": svc["name"], "notes": svc.get("notes") or "",
+            "category": svc["category"], "room": room["room_number"] if room else "",
+            "room_label": shown_name(room) if room else "", "hours": hours,
+            "edited": ("service", svc["service_id"]) in index.edits, "original": original}
+
+
+def _room_by_code(code: str) -> dict:
+    room = index.by_code.get(normalize(code))
+    if not room or normalize(room["room_number"]) != normalize(code):
+        raise HTTPException(status_code=404, detail=i18n.t("That room isn't in the directory."))
+    return room
+
+
+def _service_by_id(service_id: str) -> dict:
+    svc = index.services.get(service_id)
+    if not svc:
+        raise HTTPException(status_code=404, detail=i18n.t("There is no such service."))
+    return svc
+
+
+def clean_hours(raw: dict) -> dict[str, list[list[str]]]:
+    """A week of opening hours, checked: days 0–6, at most three intervals a day,
+    each HH:MM to a later HH:MM, in order and apart (a gap is a lunch break)."""
+    out: dict[str, list[list[str]]] = {}
+    for day, intervals in raw.items():
+        if day not in {str(d) for d in range(7)}:
+            raise _bad("hours", i18n.t("A day of the week is 0 (Monday) to 6 (Sunday)."))
+        if len(intervals) > INTERVALS_MAX:
+            raise _bad(f"hours.{day}", i18n.t("At most {n} opening times a day.", n=INTERVALS_MAX))
+        kept = []
+        for interval in intervals:
+            if len(interval) != 2 or not all(TIME_RE.match(x or "") for x in interval):
+                raise _bad(f"hours.{day}", i18n.t("Write times as HH:MM, for example 08:30."))
+            if interval[0] >= interval[1]:
+                raise _bad(f"hours.{day}", i18n.t("A closing time must come after its opening time."))
+            if kept and interval[0] <= kept[-1][1]:
+                raise _bad(f"hours.{day}", i18n.t("Opening times of one day must follow each other without overlapping."))
+            kept.append([interval[0], interval[1]])
+        if kept:
+            out[day] = kept
+    return out
+
+
+@app.get("/api/admin/rooms", tags=["administration"])
+def admin_rooms(user: dict = Depends(require_admin)):
+    """Every room of the directory as it is now, and as campus.db has it."""
+    rooms = sorted(index.rooms, key=lambda r: (r["building_id"], r["floor_number"], r["room_number"]))
+    return {"rooms": [_admin_room(r) for r in rooms],
+            "types": sorted({r["type"] for r in index.rooms if r["type"]})}
+
+
+@app.put("/api/admin/rooms/{code}", tags=["administration"])
+def admin_edit_room(code: str, form: RoomEdit, user: dict = Depends(require_admin)):
+    """Correct a room's name, purpose or kind. Search, the map and the routes use
+    the new values at once, and they are kept in the database."""
+    room = _room_by_code(code)
+    name, purpose = " ".join(form.name.split()), " ".join(form.purpose.split())
+    if not name:
+        raise _bad("name", i18n.t("A room needs a name; its number will do."))
+    if len(name) > NAME_MAX:
+        raise _bad("name", i18n.t("Keep it under {n} characters.", n=NAME_MAX))
+    if len(purpose) > PURPOSE_MAX:
+        raise _bad("purpose", i18n.t("Keep it under {n} characters.", n=PURPOSE_MAX))
+    kinds = {r["type"] for r in index.rooms if r["type"]}
+    if form.type not in kinds:
+        raise _bad("type", i18n.t("Pick one of the kinds of room in the list."))
+    fields = {"name": name, "purpose": purpose or None, "type": form.type}
+    changed = {k: v for k, v in fields.items() if v != room["original"][k]}
+    if changed:
+        users.save_edit("room", room["room_id"], changed, user["user_id"])
+    else:
+        users.drop_edit("room", room["room_id"])
+    reload_campus()
+    return _admin_room(_room_by_code(code))
+
+
+@app.delete("/api/admin/rooms/{code}/edit", tags=["administration"])
+def admin_undo_room(code: str, user: dict = Depends(require_admin)):
+    """Put a room back as campus.db has it."""
+    room = _room_by_code(code)
+    users.drop_edit("room", room["room_id"])
+    reload_campus()
+    return _admin_room(_room_by_code(code))
+
+
+@app.get("/api/admin/services", tags=["administration"])
+def admin_services(user: dict = Depends(require_admin)):
+    return {"services": [_admin_service(s) for s in sorted(index.services.values(), key=lambda s: s["name"])]}
+
+
+@app.put("/api/admin/services/{service_id}", tags=["administration"])
+def admin_edit_service(service_id: str, form: ServiceEdit, user: dict = Depends(require_admin)):
+    """Correct a service: its name, its room, a note and its weekly opening hours.
+    The services page and the search show the new ones at once."""
+    svc = _service_by_id(service_id)
+    name, notes = " ".join(form.name.split()), " ".join(form.notes.split())
+    if not name:
+        raise _bad("name", i18n.t("A service needs a name."))
+    if len(name) > NAME_MAX:
+        raise _bad("name", i18n.t("Keep it under {n} characters.", n=NAME_MAX))
+    if len(notes) > NOTES_MAX:
+        raise _bad("notes", i18n.t("Keep it under {n} characters.", n=NOTES_MAX))
+    room_id = None
+    if form.room.strip():
+        room = index.directory_room(form.room)
+        if not room:
+            raise _bad("room", i18n.t("That room isn't in the directory."))
+        room_id = room["room_id"]
+    hours = clean_hours(form.hours)
+    original = svc["original"]
+    fields = {"name": name, "notes": notes or None, "room_id": room_id, "hours": hours}
+    before = {"name": original["name"], "notes": original["notes"], "room_id": original["room_id"],
+              "hours": {str(d): [list(iv) for iv in ivs] for d, ivs in original["hours"].items() if ivs}}
+    changed = {k: v for k, v in fields.items() if v != before[k]}
+    if changed:
+        users.save_edit("service", service_id, changed, user["user_id"])
+    else:
+        users.drop_edit("service", service_id)
+    reload_campus()
+    return _admin_service(_service_by_id(service_id))
+
+
+@app.delete("/api/admin/services/{service_id}/edit", tags=["administration"])
+def admin_undo_service(service_id: str, user: dict = Depends(require_admin)):
+    _service_by_id(service_id)
+    users.drop_edit("service", service_id)
+    reload_campus()
+    return _admin_service(_service_by_id(service_id))
+
+
+@app.get("/api/admin/reports", tags=["administration"])
+def admin_reports(resolved: bool = Query(False, description="The ones already dealt with, instead of the open ones"),
+                  user: dict = Depends(require_admin)):
+    """The wrong-location reports (US27): open ones oldest first."""
+    return {"reports": users.reports(resolved=resolved)}
+
+
+@app.post("/api/admin/reports/{report_id}/resolve", tags=["administration"])
+def admin_resolve_report(report_id: int, resolved: bool = Body(True, embed=True),
+                         user: dict = Depends(require_admin)):
+    row = users.resolve_report(report_id, user["user_id"], resolved)
+    if not row:
+        raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    return row
+
+
+@app.delete("/api/admin/reports/{report_id}", tags=["administration"])
+def admin_delete_report(report_id: int, user: dict = Depends(require_admin)):
+    if not users.delete_report(report_id):
+        raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    return {"ok": True}
 
 
 # ----------------------------------------------------------------- timetable
@@ -851,3 +1158,61 @@ def login_page(request: Request, mode: str | None = None, next: str | None = Non
     if mode != "reset" and user and user["role"] != ROLE_VISITOR:
         return RedirectResponse(safe_next(next), status_code=303)
     return page_file(request, "auth.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page(request: Request):
+    """US26/US27: the administrators' page. Anyone else gets a page that says so,
+    with no form on it."""
+    user = users.session_user(request.cookies.get(SESSION_COOKIE))
+    if not user:
+        return RedirectResponse("/login?next=%2Fadmin", status_code=303)
+    if not is_admin(user):
+        return error_page(request, 403)
+    return page_file(request, "admin.html")
+
+
+# ---------------------------------------------------- US28: clear messages
+def error_page(request: Request, status: int) -> Response:
+    """A page that says what happened in words, in the interface language: an
+    address that leads nowhere (404), a page that is not yours (403), or a
+    failure on the server (500). Never a raw error."""
+    shown = status if status in (403, 404) else 500
+    body = render_page(STATIC_DIR / "error.html", i18n.request_lang(request.headers.get("cookie")))
+    body = body.replace(b'<body class="error-body">', f'<body class="error-body" data-status="{shown}">'.encode(), 1)
+    return Response(body, status_code=status, media_type="text/html; charset=utf-8",
+                    headers={"Cache-Control": "no-store"})
+
+
+def _wants_page(request: Request) -> bool:
+    return not request.url.path.startswith("/api/") and "text/html" in request.headers.get("accept", "")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    """An address that leads nowhere is a page saying so for a browser; the API
+    answers in JSON as it always has."""
+    if exc.status_code in (404, 405) and _wants_page(request):
+        return error_page(request, 404)
+    if exc.status_code == 404 and request.url.path.startswith("/api/") and exc.detail == "Not Found":
+        return JSONResponse({"detail": i18n.t("There is nothing at this address.")}, status_code=404)
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(request: Request, exc: RequestValidationError):
+    """A request the API cannot read: one readable sentence, the details beside it."""
+    return JSONResponse({"detail": i18n.t("The request wasn't understood. Reload the page and try again."),
+                         "errors": jsonable_encoder(exc.errors())}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def server_error(request: Request, exc: Exception):
+    """Something broke on the server: logged in full here, said in a sentence to
+    the person, never as a traceback."""
+    logging.getLogger("campus").exception("unhandled error on %s %s", request.method, request.url.path)
+    with i18n.use(i18n.request_lang(request.headers.get("cookie"))):
+        if _wants_page(request):
+            return error_page(request, 500)
+        return JSONResponse({"detail": i18n.t("Something went wrong on the campus server. Try again in a moment.")},
+                            status_code=500)

@@ -123,6 +123,42 @@ has one text per event whatever its language.
 written for this sprint; the team should read the Kazakh one before it is
 called final, the route steps above all.
 
+## Sprint 7 — Step-free routes, the administrators' page, reports, errors and speed
+
+Checked story by story against the story sheet in `tests/test_sprint_7.py`:
+every responsibility, QA scenario and (Pass)/(Fail) test script of US25 to US28.
+
+| Story | What it is now |
+|---|---|
+| US25 Step-Free Route Option | Floors are joined by edges that say what they are: `stairs`, or `lift` for a lift or a ramp (`app/routing.py`). A lift is a row in `landmarks` with type `elevator` (a ramp: `ramp`) on each floor it stops at, with the same name; it is placed and joined to the corridors like a staircase. A **Step-free** switch under the route's start (kept on the device once set) or words in the question ("step-free route to F204", "D305 without stairs", "как пройти в D305 без лестниц", "D305-ке баспалдақсыз") ask for a walk that takes no stairs edge at all (`/api/route?step_free=1`). Ordinary routes still take the stairs: a lift ride costs more. With no step-free way, the answer says so (`step_free_none`) and offers the nearest place of the same kind that has one (`alternative`: another restroom, another laboratory), one press away. A room marked `step_free = 0` in `rooms` is never a step-free destination |
+| US26 Admin Page for Rooms and Services | `/admin`, for the accounts in `CAMPUS_ADMINS` only: anyone else gets a page that says it is for administrators, with no form on it, and every `/api/admin/*` call answers 403. **Rooms**: name, purpose (what the search finds it by) and kind. **Services and hours**: name, room, a note and the weekly hours (`08:30–12:30, 13:30–17:30`, empty is closed). The server checks every field. A correction is a row in `campus_edits` in the accounts database (Postgres on the live site), laid over `campus.db` whenever the campus is loaded, so it survives a restart and a redeploy; the campus is rebuilt at once on the instance that saved it (about 0.25 s) and within 30 s on the others. **Undo the correction** puts `campus.db`'s value back. Bulk import and a history of changes are left out, as the story says |
+| US27 Report a Wrong Location | **Wrong location?** on every room and service answer opens a short form; the comment is required (the form asks for it and the server refuses an empty one, or one about a place that is not in the directory). Anyone may send one, a visitor too. Reports are rows in `location_reports` with the room or service, the comment and who sent it; nothing is mailed. The administrators' page lists the open ones oldest first, with **Correct it** (the room's or service's form), **Mark done** and **Delete** |
+| US28 Error Handling and Performance Pass | An address that leads nowhere is a page in the interface language that says so (404), the administrators' page refuses with one (403), and a failure on the server is a page or a JSON sentence (500); the details go to the log, never to the screen. A request the API cannot read answers with one sentence (422). The pages show the server's own sentence when a request fails, and the services list, the profile and the timetable say why they are empty instead of staying blank. Every answer carries `Server-Timing`, and the search and route times are logged. `tools/measure.py` asks the live site ten questions and ten routes and records the times (`--out docs/perf/<date>.md`); it exits with 1 if one takes over three seconds |
+
+**Lifts are not on the plans.** The evacuation sheets and the colour map show
+no lift and no ramp, so the campus as shipped has no step-free way between
+floors: every step-free request to floors 2 and 3 is refused with the nearest
+alternative on floor 1. That is the story's honest answer until the lifts are
+surveyed. Adding one is a row per floor in `data/campus.sql`, e.g.
+
+```sql
+INSERT INTO landmarks (landmark_id, floor_id, name, type, x, y) VALUES
+  ('LIFT_D1', 'D-1', 'lift at the far end of the Block D wing', 'elevator', 745, 650),
+  ('LIFT_D2', 'D-2', 'lift at the far end of the Block D wing', 'elevator', 683, 726),
+  ('LIFT_D3', 'D-3', 'lift at the far end of the Block D wing', 'elevator', 725, 632.5);
+```
+
+with the position in pixels on that floor's evacuation sheet, the same
+coordinates the staircases have (`static/plans/`), then `python3 tools/build_db.py`
+and the tests. The
+tests already run every case on a copy of the campus with such a lift.
+
+**Still to do by hand:** walk three step-free routes once lifts are in (US25,
+Verified); sign in as a student and open `/admin` on the live site (US26,
+Verified); send a report and find it in the list (US27, Verified); run
+`python3 tools/measure.py --out docs/perf/<date>.md` on campus Wi-Fi against
+the deployed site (US28, Verified: the story measures there, not here).
+
 ## Events from SDU Life — November 2026
 
 SDU Life (`life.sdu.edu.kz`), the university's student platform, lists the
@@ -395,7 +431,7 @@ sdu-campus-assistant/
 │   ├── styles.css, auth.css
 │   ├── img/           # the SDU mark, the full lockup and the favicon
 │   └── plans/         # the original sheets, the wider floor-1 print, the colour map
-├── tests/             # 645 tests: every sprint's story sheet, the data, accounts, the map, the routes
+├── tests/             # 1060 tests: every sprint's story sheet, the data, accounts, the map, the routes
 ├── requirements.txt
 ├── render.yaml        # one-click deploy on Render
 └── Dockerfile         # Railway or any Docker host
@@ -465,7 +501,8 @@ conn.commit()
 pytest -v
 ```
 
-645 tests. `tests/test_sprint_5.py` checks US17–US20, `tests/test_sprint_4.py` US13–US16,
+1060 tests. `tests/test_sprint_7.py` checks US25–US28, `tests/test_sprint_6.py` US21–US24,
+`tests/test_sprint_5.py` checks US17–US20, `tests/test_sprint_4.py` US13–US16,
 `tests/test_sprints_2_3.py`
 US4–US12 and `tests/test_us1_acceptance.py` checks US1, each line by line against
 the story sheet. The US1 checks:
@@ -510,7 +547,7 @@ Real answer time is around 0.1–1 ms.
 | `GET /api/search?q=...&context=...` | The US1 endpoint: directions, map position, suggestions. Understands room codes, hall names (`A1`), faculties (`Business School`), blocks (`Block D`) and services. `context` carries the room number a previous answer asked about, which is what makes a follow-up like "Engineering" resolve "204" |
 | `GET /api/map` | All three floors as vector geometry |
 | `GET /api/sheets` | The original evacuation sheets, for reference |
-| `GET /api/route?to=...&from=...` | Walking directions (US13, US14): ordered `steps` with the floor each one is on, the route in brief (`signs`), the line to draw on each floor (`legs`) and the staircases (`stairs`). `to` and `from` take anything the search understands; leave out `from` and the route starts at the main entrance. A place it can't find gives `kind: "route_error"` and suggestions |
+| `GET /api/route?to=...&from=...&step_free=1` | Walking directions (US13, US14); `step_free` (US25) takes no stairs and, when there is no such way, says so with an `alternative`: ordered `steps` with the floor each one is on, the route in brief (`signs`), the line to draw on each floor (`legs`) and the staircases (`stairs`). `to` and `from` take anything the search understands; leave out `from` and the route starts at the main entrance. A place it can't find gives `kind: "route_error"` and suggestions |
 | `GET /api/services` | The services page: each service with its category group, location and an open/closed status in Almaty time, then the kinds of room there are many of |
 | `GET /api/events?q=...&from=...&to=...` | Upcoming events, soonest first (US19, US20): words to find, and a period in campus dates, both days included. Also gives the match count, the total, and today, this week and this month as dates |
 | `POST /api/events` | Add an event (administrators only): `title`, `description`, `starts`, `ends` ('2026-11-14T14:00', campus time), `room` from the directory or `place` in words, `link` |
@@ -523,6 +560,10 @@ Real answer time is around 0.1–1 ms.
 | `GET /api/schedule.ics?lead=10` | Your week as a calendar file: weekly events in UTC, a reminder `lead` minutes before, a link to the way there |
 | `GET` / `PUT` / `DELETE /api/schedule/{id}` | One of your classes; somebody else's answers 404 |
 | `GET /api/rooms` | The room directory for the timetable's picker (accounts only) |
+| `POST /api/reports` | US27: `kind` (`room`/`service`), `target` (its code or service id), `comment` (required). Anyone signed in or visiting |
+| `GET` / `PUT /api/admin/rooms[/{code}]`, `DELETE .../{code}/edit` | US26, administrators only: the rooms, a correction (`name`, `purpose`, `type`), undoing it |
+| `GET` / `PUT /api/admin/services[/{id}]`, `DELETE .../{id}/edit` | US26: the services, a correction (`name`, `room`, `notes`, `hours`: `{"0": [["08:30", "17:30"]]}`), undoing it |
+| `GET /api/admin/reports?resolved=0`, `POST .../{id}/resolve`, `DELETE .../{id}` | US27: the wrong-location reports |
 | `GET /api/health` | Liveness check (the only open data endpoint) |
 
 Everything except `/api/health`, `/api/auth/*`, `/login` and `/static/*` needs
@@ -623,8 +664,8 @@ room's own answer.
 - **Only the staircases on the sheets are routed.** The sheets also show
   narrower stairs beside the central corridor and a stairwell by the wardrobe,
   but not clearly enough to tell which floors each one joins, so routes don't
-  use them. There is no lift data, so step-free routes (US25) are not offered
-  yet. Block I has no plan and so no staircase: its upper floors are reached
+  use them. No lift or ramp is on the plans, so a step-free route (US25) can
+  only stay on its floor until one is added (see Sprint 7). Block I has no plan and so no staircase: its upper floors are reached
   along the corridor from Block H's stairwell.
 - **Routes are walks on the drawing.** Doors are placed where each room meets
   its corridor, not surveyed, and the open floor west of the corridor is walked
@@ -733,7 +774,7 @@ docker run -p 8000:8000 sdu-campus
 | `CAMPUS_USERS_DB` | `data/users.db` | The SQLite file when there is no `DATABASE_URL` (`/tmp/users.db` on Vercel) |
 | `CAMPUS_SECURE_COOKIES` | off | Set to `true` when serving over HTTPS |
 | `SDULIFE_SYNC` | on | `0` stops copying events from SDU Life (life.sdu.edu.kz) |
-| `CAMPUS_ADMINS` | unset | Comma-separated SDU addresses of the accounts that may add, change and delete events; nobody when unset |
+| `CAMPUS_ADMINS` | unset | Comma-separated SDU addresses of the accounts that may add, change and delete events, open `/admin` and correct rooms and services (US26); nobody when unset |
 | `CAMPUS_SEED_ACCOUNT` | unset | `<email>:<password>` — one account recreated at every start, so a shared link keeps working on hosting with no persistent disk |
 | `CAMPUS_SEED_NAME` | `SDU Student` | The full name for that account (every account has one) |
 | `CAMPUS_PUBLIC_URL` | unset | The site's address, e.g. `https://sdu-campus-assistant.vercel.app` — reset links are built from it; on Vercel it defaults to the production address |

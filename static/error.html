@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SDU Campus Assistant</title>
+<meta name="description" content="SDU Campus Assistant: this page could not be shown.">
+<script>try{var t=localStorage.getItem("sdu-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#2F345C">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css?v=113">
+<link rel="stylesheet" href="/static/auth.css?v=72">
+</head>
+<body class="error-body">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-steppe" viewBox="0 0 24 24"><path d="M2.5 17.5h19M5 21h14"/><path d="M7 17.5a5 5 0 0 1 10 0"/><path d="M12 6.5V9M6 9.5l1.6 1.6M18 9.5l-1.6 1.6"/></symbol>
+  <symbol id="i-violet" viewBox="0 0 24 24"><path d="M12 3.5c3.4 4.3 5.75 7.4 5.75 10.25a5.75 5.75 0 0 1-11.5 0C6.25 10.9 8.6 7.8 12 3.5z"/><path d="M9.3 14.2a2.8 2.8 0 0 0 2.4 2.6"/></symbol>
+  <symbol id="i-device" viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17zM9 20h6M12 16v4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H5M11.5 5.5 5 12l6.5 6.5"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="brand" href="/" aria-label="SDU Campus Assistant, back to the map">
+    <span class="mark"><img src="/static/img/sdu-mark.png" alt=""></span>
+    <span class="brand-text">
+      <span class="brand-name">Campus Assistant</span>
+      <span class="brand-sub">SDU University</span>
+    </span>
+  </a>
+  <div class="bar-end">
+    <div class="theme-switch lang-switch" data-lang-switch></div>
+    <div class="theme-switch" data-theme-switch></div>
+  </div>
+</header>
+
+<main class="error-main">
+  <div class="pass-card error-card">
+    <div class="pass-band"><span>SDU University</span><span>Campus Assistant</span></div>
+    <div class="pass-body">
+      <div class="error-text e404">
+        <p class="error-code">404</p>
+        <h1>There is no page here</h1>
+        <p class="auth-lead">The address may be mistyped, or the page has moved. The map and the search are on the main page.</p>
+      </div>
+      <div class="error-text e403">
+        <p class="error-code">403</p>
+        <h1>This page is for administrators</h1>
+        <p class="auth-lead">Your account can't open it. If you need to correct a room or a service, ask the site's administrators, or report the wrong location from the answer on the map.</p>
+      </div>
+      <div class="error-text e500">
+        <p class="error-code">500</p>
+        <h1>Something went wrong on our side</h1>
+        <p class="auth-lead">The campus server couldn't show this page just now. Nothing you did caused it. Try again in a moment.</p>
+      </div>
+      <div class="error-actions">
+        <a class="btn-go" href="/">Back to the map</a>
+        <a class="btn-line" href="/events">Campus events</a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/static/i18n.js?v=1"></script>
+<script src="/static/theme.js?v=8"></script>
+</body>
+</html>
