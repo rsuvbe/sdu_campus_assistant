@@ -174,6 +174,24 @@ INSERT INTO "landmarks" VALUES('STAIRS_F3_START','F-3','staircase at the start o
 INSERT INTO "landmarks" VALUES('STAIRS_G3_START','G-3','staircase at the start of the Block G wing','stairs',389.0,687.0);
 INSERT INTO "landmarks" VALUES('STAIRS_H3_START','H-3','staircase at the start of the Block H wing','stairs',389.0,1051.0);
 INSERT INTO "landmarks" VALUES('STAIRS_I3_START','I-3','staircase at the start of the Block I wing','stairs',389.0,1051.0);
+INSERT INTO "landmarks" VALUES('LIFT_D1','D-1','lift at the start of the Block D wing','elevator',449.8,664.6);
+INSERT INTO "landmarks" VALUES('LIFT_D2','D-2','lift at the start of the Block D wing','elevator',439.6,726.9);
+INSERT INTO "landmarks" VALUES('LIFT_D3','D-3','lift at the start of the Block D wing','elevator',449.6,634.0);
+INSERT INTO "landmarks" VALUES('LIFT_E1','E-1','lift at the start of the Block E wing','elevator',449.8,1074.2);
+INSERT INTO "landmarks" VALUES('LIFT_E2','E-2','lift at the start of the Block E wing','elevator',439.8,1105.3);
+INSERT INTO "landmarks" VALUES('LIFT_E3','E-3','lift at the start of the Block E wing','elevator',449.7,1018.0);
+INSERT INTO "landmarks" VALUES('LIFT_F1','F-1','lift at the start of the Block F wing','elevator',429.7,271.2);
+INSERT INTO "landmarks" VALUES('LIFT_F2','F-2','lift at the start of the Block F wing','elevator',419.7,309.0);
+INSERT INTO "landmarks" VALUES('LIFT_F3','F-3','lift at the start of the Block F wing','elevator',399.6,320.8);
+INSERT INTO "landmarks" VALUES('LIFT_G1','G-1','lift at the start of the Block G wing','elevator',429.8,663.8);
+INSERT INTO "landmarks" VALUES('LIFT_G2','G-2','lift at the start of the Block G wing','elevator',420.1,671.5);
+INSERT INTO "landmarks" VALUES('LIFT_G3','G-3','lift at the start of the Block G wing','elevator',399.9,681.4);
+INSERT INTO "landmarks" VALUES('LIFT_H1','H-1','lift at the start of the Block H wing','elevator',429.5,1100.1);
+INSERT INTO "landmarks" VALUES('LIFT_H2','H-2','lift at the start of the Block H wing','elevator',419.8,1062.3);
+INSERT INTO "landmarks" VALUES('LIFT_H3','H-3','lift at the start of the Block H wing','elevator',399.8,1051.0);
+INSERT INTO "landmarks" VALUES('LIFT_I1','I-1','lift at the start of the Block I wing','elevator',429.5,1100.1);
+INSERT INTO "landmarks" VALUES('LIFT_I2','I-2','lift at the start of the Block I wing','elevator',419.8,1062.3);
+INSERT INTO "landmarks" VALUES('LIFT_I3','I-3','lift at the start of the Block I wing','elevator',399.8,1051.0);
 CREATE TABLE nav_edges (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     from_node_id  TEXT NOT NULL REFERENCES nav_nodes(node_id) ON DELETE CASCADE,

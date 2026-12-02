@@ -33,9 +33,11 @@ PASSWORD = "Campus#2026"
 ADMIN = "240170001@sdu.edu.kz"
 STAIR_WORDS = ("stair", "steps", "лестниц", "ступен", "баспалдақ")
 
-# the lift a survey would add: the same name on each floor it stops at
-LIFT = [("LIFT_D1", "D-1", 745.0, 650.0), ("LIFT_D2", "D-2", 683.0, 726.0), ("LIFT_D3", "D-3", 725.0, 632.5)]
-LIFT_NAME = "lift at the far end of the Block D wing"
+# the surveyed lifts (2026-12-02): one at the start of each wing from D to I,
+# the same name on each of the three floors it stops at
+LIFT_NAMES = {f"lift at the start of the Block {b} wing" for b in "DEFGHI"}
+# a ramp a survey might add, for the ramp test
+RAMP = [("RAMP_D1", "D-1", 745.0, 650.0), ("RAMP_D2", "D-2", 683.0, 726.0)]
 
 
 def someone(number: int, email: str | None = None) -> TestClient:
@@ -85,14 +87,34 @@ def clean_campus():
 
 @pytest.fixture(scope="module")
 def lift_db(tmp_path_factory):
+    """The campus as shipped: its lifts are in campus.db."""
     path = tmp_path_factory.mktemp("lift") / "campus.db"
     shutil.copy(BASE_DIR / "data" / "campus.db", path)
+    return path
+
+
+def without_lifts(path):
+    """A copy of the campus with no lift at all: the case with no step-free way."""
+    shutil.copy(BASE_DIR / "data" / "campus.db", path)
     conn = sqlite3.connect(path)
-    for lid, floor, x, y in LIFT:
-        conn.execute("INSERT INTO landmarks VALUES (?, ?, ?, 'elevator', ?, ?)", (lid, floor, LIFT_NAME, x, y))
+    conn.execute("DELETE FROM landmarks WHERE type = 'elevator'")
     conn.commit()
     conn.close()
     return path
+
+
+@pytest.fixture(scope="module")
+def liftless(tmp_path_factory):
+    return build(without_lifts(tmp_path_factory.mktemp("nolift") / "campus.db"))
+
+
+@pytest.fixture()
+def liftless_site(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "DB_PATH", without_lifts(tmp_path / "campus.db"))
+    main.reload_campus()
+    yield
+    monkeypatch.undo()
+    main.reload_campus()
 
 
 def build(db) -> CampusIndex:
@@ -134,15 +156,18 @@ def test_us25_responsibility_stairs_lifts_and_ramps_are_marked_on_the_graph(lift
         for b, _, edge in edges:
             if lifted.router.nodes[a]["floor"] != lifted.router.nodes[b]["floor"]:
                 assert edge["kind"] in ("stairs", "lift")
-    assert {info["name"] for info in lifted.router.lifts.values()} == {LIFT_NAME}
-    assert sorted(lifted.router.nodes[n]["floor"] for n in lifted.router.lifts) == [1, 2, 3]
+    assert {info["name"] for info in lifted.router.lifts.values()} == LIFT_NAMES
+    for name in LIFT_NAMES:
+        floors = sorted(lifted.router.nodes[n]["floor"] for n, info in lifted.router.lifts.items()
+                        if info["name"] == name)
+        assert floors == [1, 2, 3], name
 
 
 def test_us25_task_a_ramp_joins_floors_without_a_step(tmp_path):
     db = tmp_path / "campus.db"
-    shutil.copy(BASE_DIR / "data" / "campus.db", db)
+    without_lifts(db)
     conn = sqlite3.connect(db)
-    for lid, floor, x, y in LIFT[:2]:
+    for lid, floor, x, y in RAMP:
         conn.execute("INSERT INTO landmarks VALUES (?, ?, 'ramp at the far end of the Block D wing', 'ramp', ?, ?)",
                      (lid, floor, x, y))
     conn.commit()
@@ -184,9 +209,9 @@ def test_us25_fail_a_step_free_route_never_contains_a_staircase(lifted):
                 no_stairs(route)
 
 
-def test_us25_fail_no_step_free_route_is_said_and_an_alternative_offered():
-    """QA scenario 2, on the campus as shipped (no lift on the plans): F204 is
-    reachable only by stairs."""
+def test_us25_fail_no_step_free_route_is_said_and_an_alternative_offered(liftless):
+    """QA scenario 2, on a campus with no lift: F204 is reachable only by stairs."""
+    index = liftless
     route = index.directions("F204", step_free=True)
     assert route["step_free_none"] is True
     assert route["legs"] == [] and route["stairs"] == []
@@ -205,10 +230,10 @@ def test_us25_qa_scenario_1_through_the_api(lifted_site, student):
     assert res.status_code == 200
     route = res.json()
     no_stairs(route)
-    assert any(m["lift"] and m["name"] == LIFT_NAME for m in route["stairs"])
+    assert any(m["lift"] and m["name"] in LIFT_NAMES for m in route["stairs"])
 
 
-def test_us25_qa_scenario_2_through_the_api(student):
+def test_us25_qa_scenario_2_through_the_api(liftless_site, student):
     route = student.get("/api/route", params={"to": "D305", "step_free": 1}).json()
     assert route["step_free_none"] and route["alternative"]["code"].startswith("D1")
 

@@ -135,25 +135,18 @@ every responsibility, QA scenario and (Pass)/(Fail) test script of US25 to US28.
 | US27 Report a Wrong Location | **Wrong location?** on every room and service answer opens a short form; the comment is required (the form asks for it and the server refuses an empty one, or one about a place that is not in the directory). Anyone may send one, a visitor too. Reports are rows in `location_reports` with the room or service, the comment and who sent it; nothing is mailed. The administrators' page lists the open ones oldest first, with **Correct it** (the room's or service's form), **Mark done** and **Delete** |
 | US28 Error Handling and Performance Pass | An address that leads nowhere is a page in the interface language that says so (404), the administrators' page refuses with one (403), and a failure on the server is a page or a JSON sentence (500); the details go to the log, never to the screen. A request the API cannot read answers with one sentence (422). The pages show the server's own sentence when a request fails, and the services list, the profile and the timetable say why they are empty instead of staying blank. Every answer carries `Server-Timing`, and the search and route times are logged. `tools/measure.py` asks the live site ten questions and ten routes and records the times (`--out docs/perf/<date>.md`); it exits with 1 if one takes over three seconds |
 
-**Lifts are not on the plans.** The evacuation sheets and the colour map show
-no lift and no ramp, so the campus as shipped has no step-free way between
-floors: every step-free request to floors 2 and 3 is refused with the nearest
-alternative on floor 1. That is the story's honest answer until the lifts are
-surveyed. Adding one is a row per floor in `data/campus.sql`, e.g.
+**Lifts.** The evacuation sheets show no lift; their positions come from the
+SDU colour map of the main building (2026-12-02): one lift at the start of each
+wing from Block D to Block I, by the central corridor, stopping at floors 1–3
+(`LIFT_D1` … `LIFT_I3` in `data/campus.sql`). Block B has a lift too, but the
+directory has only its first floor, so it joins nothing yet. A lift at a wing's
+start is stepped onto from the wing's corridor, like the staircase there, and
+only a step-free route rides it. Adding another is a row per floor, the same
+name on each, with the position in pixels on that floor's evacuation sheet
+(`static/plans/`), then `python3 tools/build_db.py` and the tests. The tests of
+the case with no step-free way run on a copy of the campus with the lifts taken out.
 
-```sql
-INSERT INTO landmarks (landmark_id, floor_id, name, type, x, y) VALUES
-  ('LIFT_D1', 'D-1', 'lift at the far end of the Block D wing', 'elevator', 745, 650),
-  ('LIFT_D2', 'D-2', 'lift at the far end of the Block D wing', 'elevator', 683, 726),
-  ('LIFT_D3', 'D-3', 'lift at the far end of the Block D wing', 'elevator', 725, 632.5);
-```
-
-with the position in pixels on that floor's evacuation sheet, the same
-coordinates the staircases have (`static/plans/`), then `python3 tools/build_db.py`
-and the tests. The
-tests already run every case on a copy of the campus with such a lift.
-
-**Still to do by hand:** walk three step-free routes once lifts are in (US25,
+**Still to do by hand:** walk three step-free routes on the live site (US25,
 Verified); sign in as a student and open `/admin` on the live site (US26,
 Verified); send a report and find it in the list (US27, Verified); run
 `python3 tools/measure.py --out docs/perf/<date>.md` on campus Wi-Fi against

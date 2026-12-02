@@ -463,7 +463,7 @@ class Router:
         inside = tuple(s for s in geo.shapes if s.contains(at))
         wing = self.wings.get((floor, block))
         near_end = wing and _dist(wing["e"], at) <= WING_REACH and "lobby" not in lm["name"]
-        at_start = kind == "stairs" and wing and _dist(wing["m"], at) <= MOUTH_REACH
+        at_start = kind in ("stairs",) + STEP_FREE_LINKS and wing and _dist(wing["m"], at) <= MOUTH_REACH
         if at_start:
             # the plan draws it in the corner of the wing by the corridor: it is
             # stepped onto from the wing's corridor, level with the mark
@@ -763,6 +763,9 @@ class Router:
                     continue
                 # US25: a step-free walk never takes a flight of stairs
                 if step_free and edge["kind"] == "stairs":
+                    continue
+                # and an ordinary one takes the stairs: the lifts are for those who ask
+                if not step_free and edge["kind"] == "lift":
                     continue
                 if m not in best or cost + c < best[m][0]:
                     best[m] = (cost + c, n, edge)
@@ -1081,7 +1084,7 @@ class Router:
                     leaving, heading = False, None
                     i += 2
                     continue
-                to_end = last["kind"] in ("wing_end", "stairs") + STEP_FREE_LINKS
+                to_end = last["kind"] in ("wing_end", "stairs") + STEP_FREE_LINKS and not last.get("start")
                 values = {"start": label, "turn": turned(turn), "block": block}
                 if to_end:
                     if leaving:
@@ -1107,6 +1110,8 @@ class Router:
                               "to the central corridor.", **values) if turn in ("left", "right") else
                             t("Leave {start} and walk back along the Block {block} wing to the central corridor.",
                               **values))
+                    elif last.get("start"):
+                        pass                        # a step into the wing to its lift: the ride says it
                     else:
                         say(t("Walk back along the Block {block} wing to the central corridor.", **values))
                 leaving = False
@@ -1245,7 +1250,7 @@ class Router:
                 # door or two may be behind it, by the corridor
                 opening = lead(t("Turn back towards the central corridor: ") if backwards
                                else t("Walk on along the Block {block} wing: ", block=wing["block"]))
-                first_txt = t("right by the stairs")
+                first_txt = t("right by the lift") if entry["kind"] in STEP_FREE_LINKS else t("right by the stairs")
             elif entry["kind"] in ("wing_end", "stairs"):
                 opening = lead(t("Walk back along the Block {block} wing: ", block=wing["block"]))
                 first_txt = t("right by the stairwell") if entry["kind"] == "stairs" else t("at the far end")
