@@ -30,14 +30,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .auth import (GUEST, MAX_CLASSES, RESET_MINUTES, ROLE_VISITOR, SESSION_COOKIE, AuthError, UserStore,
+from .auth import (GUEST, MAX_CLASSES, RESET_MINUTES, ROLE_VISITOR, SESSION_COOKIE, VERIFY_HOURS, AuthError,
+                   Unconfirmed, UserStore,
                    clean_class, clean_event, database_url, default_db_path, normalise_email, seed_account)
 from . import i18n
 from .ics import timetable_calendar
 from .engine import CampusIndex, campus_now, normalize, shown_code, shown_name
 from .floorplan import CampusMap
 from .routing import Router
-from .mailer import mail_configured, send_reset_link
+from .mailer import mail_configured, send_reset_link, send_verify_link
 from .news import FEEDS, PAGES, NewsFeed, fetch_feed, fetch_picture
 from .pages import render as render_page
 from .sdulife import SduLifeSync, fetch_poster
@@ -92,6 +93,21 @@ TIMED = {"/api/search", "/api/route"}
 timing_log = logging.getLogger("campus.timing")
 
 
+# Sent with every answer. The site is never shown inside another site's frame
+# (no clicking the administrators' buttons through a disguise), a file is only
+# what its type says, and an address leaving the site carries no path. A full
+# Content-Security-Policy is left out: the pages run small inline scripts and
+# the poster reader loads its engine from cdn.jsdelivr.net, so it needs its own
+# careful pass; what is set here can't break a page.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+
+
 @app.middleware("http")
 async def campus_and_timing(request: Request, call_next):
     path = request.url.path
@@ -101,6 +117,8 @@ async def campus_and_timing(request: Request, call_next):
     response = await call_next(request)
     ms = (time.perf_counter() - started) * 1000
     response.headers["Server-Timing"] = f"app;dur={ms:.1f}"
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
     if path in TIMED:
         timing_log.info("%s %.0f ms %s", path, ms, response.status_code)
     return response
@@ -228,13 +246,95 @@ def _set_session(response: Response, user: dict | None) -> None:
 
 
 # ------------------------------------------------------------------ accounts
+# ---------------------------------------------------------- limits on attempts
+# How often one address or one network may try: a password can't be guessed by
+# the thousand, and a script can't fill the administrators' list or someone's
+# inbox. Counted in the database (UserStore.rate_hits), so every instance of the
+# site counts the same attempts. CAMPUS_RATE_LIMITS=0 switches them off (the tests
+# make hundreds of accounts from one client).
+RATE_LIMITS = os.environ.get("CAMPUS_RATE_LIMITS", "1") != "0"
+LIMITS = {                        # name: (attempts, seconds)
+    "login:email": (10, 15 * 60),     # wrong passwords for one address
+    "login:ip": (30, 15 * 60),        # wrong passwords from one network
+    "register:ip": (10, 60 * 60),
+    "forgot:ip": (10, 60 * 60),
+    "report:user": (10, 60 * 60),
+    "report:ip": (30, 60 * 60),
+}
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's address. On Vercel the edge puts it in its own header, which a
+    client can't set; elsewhere the first X-Forwarded-For, or the connection's."""
+    for header in ("x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"):
+        value = request.headers.get(header)
+        if value:
+            return value.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def check_limits(*hits: tuple[str, str]) -> None:
+    """429 with a sentence when one of (limit name, who) is used up."""
+    if not RATE_LIMITS:
+        return
+    for name, who in hits:
+        limit, seconds = LIMITS[name]
+        if users.recent_hits(f"{name}:{who}", seconds) >= limit:
+            raise HTTPException(status_code=429, detail={"field": None, "message": i18n.t(
+                "Too many attempts. Wait {n} minutes and try again.", n=seconds // 60)})
+
+
+def record_hits(*hits: tuple[str, str]) -> None:
+    if RATE_LIMITS:
+        users.record_hit(*(f"{name}:{who}" for name, who in hits))
+
+
+def confirm_addresses() -> bool:
+    """Whether a new account must confirm its address before it opens: on a site
+    that can send mail and has a public address to link back to. A developer's
+    machine with no mail server lets an account in at once, as before."""
+    return mail_configured() and bool(PUBLIC_URL)
+
+
+def _send_confirmation(background: BackgroundTasks, email: str, token: str | None) -> None:
+    if token:
+        # the token rides in the fragment, which browsers never send to a server
+        background.add_task(send_verify_link, email, f"{PUBLIC_URL}/login?mode=verify#verify={token}", VERIFY_HOURS)
+
+
 @app.post("/api/auth/register", tags=["accounts"])
-def register(response: Response, email: str = Body(..., embed=True),
-             password: str = Body(..., embed=True),
+def register(request: Request, response: Response, background: BackgroundTasks,
+             email: str = Body(..., embed=True), password: str = Body(..., embed=True),
              full_name: str = Body("", embed=True)):
-    """Create an account: full name, 9 digits + @sdu.edu.kz, a strong password."""
+    """Create an account: full name, 9 digits + @sdu.edu.kz, a strong password.
+
+    On the live site the account opens only from a link mailed to the address
+    (`confirm: "email"`), so nobody can take an address that isn't theirs, and
+    with it a role given by address, such as an administrator's."""
+    ip = ("register:ip", client_ip(request))
+    check_limits(ip)
+    record_hits(ip)
+    confirm = confirm_addresses()
     try:
-        user = users.register(email, password, full_name)
+        made = users.register(email, password, full_name, confirm=confirm)
+    except AuthError as err:
+        raise HTTPException(status_code=400, detail={"field": err.field, "message": err.message})
+    if confirm:
+        user, token = made
+        _send_confirmation(background, user["email"], token)
+        return {"confirm": "email", "email": user["email"],
+                "message": i18n.t("Almost there: we sent a link to {email}. Open it to finish creating your "
+                                  "account; it works for {n} hours. No letter? Check the spam folder.",
+                                  email=user["email"], n=VERIFY_HOURS)}
+    _set_session(response, made)
+    return {"user": made}
+
+
+@app.post("/api/auth/verify", tags=["accounts"])
+def verify_email(response: Response, token: str = Body(..., embed=True)):
+    """Spend the link from the confirmation letter: the account opens, signed in."""
+    try:
+        user = users.verify_email(token)
     except AuthError as err:
         raise HTTPException(status_code=400, detail={"field": err.field, "message": err.message})
     _set_session(response, user)
@@ -242,12 +342,26 @@ def register(response: Response, email: str = Body(..., embed=True),
 
 
 @app.post("/api/auth/login", tags=["accounts"])
-def login(response: Response, email: str = Body(..., embed=True),
-          password: str = Body(..., embed=True)):
+def login(request: Request, response: Response, background: BackgroundTasks,
+          email: str = Body(..., embed=True), password: str = Body(..., embed=True)):
+    by_address = ("login:email", " ".join(email.split()).lower())
+    by_network = ("login:ip", client_ip(request))
+    check_limits(by_address, by_network)
     try:
         user = users.authenticate(email, password)
     except AuthError as err:
+        if err.field == "password":                 # a wrong password, not a mistyped address
+            record_hits(by_address, by_network)
         raise HTTPException(status_code=400, detail={"field": err.field, "message": err.message})
+    except Unconfirmed as wait:
+        # the right password for an account still waiting for its address: a fresh link
+        _send_confirmation(background, wait.user["email"], users.issue_verification(wait.user["user_id"]))
+        raise HTTPException(status_code=400, detail={
+            "field": "email", "confirm": True,
+            "message": i18n.t("Confirm your address first: we sent a link to {email}. Open it and you're in. "
+                              "No letter? Check the spam folder.", email=wait.user["email"])})
+    if RATE_LIMITS:
+        users.clear_hits(f"{by_address[0]}:{by_address[1]}")   # the owner got in: start again
     _set_session(response, user)
     return {"user": user}
 
@@ -284,6 +398,9 @@ def forgot_password(request: Request, background: BackgroundTasks,
       * "unavailable": a deployed site with no mail server. Nothing is sent and
         the page says so, rather than promising a letter that never comes.
     """
+    ip = ("forgot:ip", client_ip(request))
+    check_limits(ip)
+    record_hits(ip)
     try:
         email = normalise_email(email)
     except AuthError as err:
@@ -503,7 +620,7 @@ def report_target(kind: str, target: str) -> tuple[str, str, str] | None:
 
 
 @app.post("/api/reports", tags=["reports"], status_code=201)
-def add_report(form: ReportForm, user: dict = Depends(current_user)):
+def add_report(request: Request, form: ReportForm, user: dict = Depends(current_user)):
     """Tell the administrators that a room or a service is shown in the wrong place
     (US27). Anyone may, a visitor too. The room or service must be one of the
     directory, and the comment must say what is wrong."""
@@ -521,6 +638,12 @@ def add_report(form: ReportForm, user: dict = Depends(current_user)):
         raise HTTPException(status_code=400, detail={"field": field, "message": problems[field],
                                                      "problems": problems})
     kind, target_id, label = found
+    # a visitor's session costs nothing to renew, so a network counts as well as an account
+    hits = [("report:ip", client_ip(request))]
+    if user["role"] != ROLE_VISITOR:
+        hits.append(("report:user", str(user["user_id"])))
+    check_limits(*hits)
+    record_hits(*hits)
     users.add_report(kind, target_id, label, comment,
                      None if user["role"] == ROLE_VISITOR else user["user_id"])
     return {"ok": True, "message": i18n.t("Thank you. The administrators will check it and put the plan right.")}

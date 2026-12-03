@@ -196,8 +196,17 @@ async function submit(event) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (res.ok) { enter(); return; }
     const data = await res.json().catch(() => ({}));
+    if (res.ok && data.confirm) {
+      // the live site opens a new account from the link mailed to its address
+      showOk(data.message);
+      $("#password").value = "";
+      checkPassword();
+      button.disabled = false;
+      button.textContent = COPY[mode].submit;
+      return;
+    }
+    if (res.ok) { enter(); return; }
     const detail = data.detail;
     if (detail && typeof detail === "object") showError(detail.message, detail.field);
     else showError(typeof detail === "string" ? detail : t("Something went wrong. Try again."));
@@ -330,6 +339,25 @@ document.addEventListener("click", (e) => {
   const target = e.target.closest("[data-mode]");
   if (target) setMode(target.dataset.mode);
 });
+// The confirmation letter's link: #verify=… opens the account and signs it in.
+async function takeVerifyLink() {
+  const found = location.hash.match(/(?:^#|&)verify=([\w-]+)/);
+  if (!found) return false;
+  history.replaceState(null, "", location.pathname);
+  setMode("login");
+  showOk(t("Confirming your address…"));
+  try {
+    const { res, data } = await postJSON("/api/auth/verify", { token: found[1] });
+    if (res.ok) { enter(); return true; }
+    $("#form-ok").hidden = true;
+    serverError(data);
+  } catch (err) {
+    $("#form-ok").hidden = true;
+    showError(t("Couldn't reach the server ({error}).", { error: err.message }));
+  }
+  return true;
+}
+
 function takeResetLink() {
   const found = location.hash.match(/(?:^#|&)reset=([\w-]+)/);
   if (!found) return false;
@@ -337,7 +365,8 @@ function takeResetLink() {
   history.replaceState(null, "", location.pathname);
   return true;
 }
-window.addEventListener("hashchange", () => { if (takeResetLink()) setMode("reset"); });
+window.addEventListener("hashchange", () => { if (takeResetLink()) setMode("reset"); else takeVerifyLink(); });
 takeResetLink();
 const asked = new URLSearchParams(location.search).get("mode");
 setMode(resetToken ? "reset" : ["register", "forgot"].includes(asked) ? asked : "login");
+takeVerifyLink();

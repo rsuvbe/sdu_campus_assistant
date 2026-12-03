@@ -62,6 +62,7 @@ SESSION_COOKIE = "sdu_session"
 PBKDF2_ROUNDS = 240_000
 RESET_MINUTES = 30
 RESET_COOLDOWN_SECONDS = 60   # one link a minute per account, so the form cannot flood an inbox
+VERIFY_HOURS = 24             # how long the link that confirms an address works
 
 # Passwords that pass the character rules but are still the first thing anyone
 # would try against a student portal.
@@ -87,6 +88,14 @@ class AuthError(Exception):
         super().__init__(message)
         self.message = message
         self.field = field
+
+
+class Unconfirmed(Exception):
+    """The right password, for an account whose address isn't confirmed yet."""
+
+    def __init__(self, user: dict) -> None:
+        super().__init__(user["email"])
+        self.user = user
 
 
 def normalise_email(raw: str) -> str:
@@ -261,7 +270,21 @@ SQLITE_SCHEMA = """
         student_id    TEXT NOT NULL,
         full_name     TEXT,
         password_hash TEXT NOT NULL,
-        created_at    TEXT NOT NULL
+        created_at    TEXT NOT NULL,
+        verified_at   TEXT              -- the address proved to be theirs; NULL: not yet
+    );
+    -- recent attempts, for the limits on signing in, registering and reporting
+    CREATE TABLE IF NOT EXISTS rate_hits (
+        key TEXT NOT NULL,              -- e.g. 'login:ip:1.2.3.4', 'report:user:7'
+        at  TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits(key, at);
+    -- one-time links that prove an address belongs to whoever registered it
+    CREATE TABLE IF NOT EXISTS email_verifications (
+        token_hash TEXT PRIMARY KEY,
+        user_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -363,7 +386,17 @@ POSTGRES_SCHEMA = [
         student_id    TEXT NOT NULL,
         full_name     TEXT,
         password_hash TEXT NOT NULL,
-        created_at    TEXT NOT NULL)""",
+        created_at    TEXT NOT NULL,
+        verified_at   TEXT)""",
+    """CREATE TABLE IF NOT EXISTS rate_hits (
+        key TEXT NOT NULL,
+        at  TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits(key, at)",
+    """CREATE TABLE IF NOT EXISTS email_verifications (
+        token_hash TEXT PRIMARY KEY,
+        user_id    BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
         user_id    BIGINT REFERENCES users(user_id) ON DELETE CASCADE,
@@ -493,6 +526,15 @@ class UserStore:
                 # every cold start runs this; the lock keeps two of them from
                 # creating the same table at the same moment
                 conn.execute("SELECT pg_advisory_xact_lock(4207)")
+                # accounts made before addresses were confirmed count as confirmed, once,
+                # when the column arrives; afterwards a new account starts unconfirmed
+                had_users = conn.execute("SELECT to_regclass('users') AS t").fetchone()["t"] is not None
+                had_column = conn.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_name = 'users'"
+                    " AND column_name = 'verified_at'").fetchone() is not None
+                if had_users and not had_column:
+                    conn.execute("ALTER TABLE users ADD COLUMN verified_at TEXT")
+                    conn.execute("UPDATE users SET verified_at = created_at")
                 for statement in POSTGRES_SCHEMA:
                     conn.execute(statement)
                 self._fill_search_text(conn)
@@ -506,6 +548,10 @@ class UserStore:
                 for column, kind in EVENT_COLUMNS.items():
                     if column not in existing:
                         conn.execute(f"ALTER TABLE campus_events ADD COLUMN {column} {kind}")
+            existing = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+            if existing and "verified_at" not in existing:
+                conn.execute("ALTER TABLE users ADD COLUMN verified_at TEXT")
+                conn.execute("UPDATE users SET verified_at = created_at")
             existing = {r["name"] for r in conn.execute("PRAGMA table_info(location_reports)")}
             if existing:
                 for column, kind in REPORT_COLUMNS.items():
@@ -554,18 +600,93 @@ class UserStore:
             conn.close()
 
     # ------------------------------------------------------------- accounts
-    def register(self, email: str, password: str, full_name: str | None) -> dict:
+    def register(self, email: str, password: str, full_name: str | None, confirm: bool = False):
+        """A new account. Without `confirm` it is ready at once (a developer's machine
+        with no mail server). With `confirm` it waits for the owner of the address:
+        the answer is (user, token), and the token, mailed as a link, opens it.
+
+        An address registered but never confirmed can be registered again: the
+        password and name are replaced and a new link goes to the address. So
+        whoever typed someone else's address first can't keep it from its owner;
+        only the owner's mailbox opens the account."""
         name = normalise_name(full_name)
         email = normalise_email(email)
         validate_password(password, email)
+        now = _now().isoformat()
         with self._connect() as conn:
-            if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            row = conn.execute("SELECT user_id, verified_at FROM users WHERE email = ?", (email,)).fetchone()
+            if row and (row["verified_at"] or not confirm):
                 raise AuthError("That account already exists — sign in instead.", "email")
-            conn.execute(
-                "INSERT INTO users (email, student_id, full_name, password_hash, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (email, student_id(email), name, hash_password(password), _now().isoformat()))
-        return self.authenticate(email, password)
+            if row:
+                conn.execute("UPDATE users SET full_name = ?, password_hash = ? WHERE user_id = ?",
+                             (name, hash_password(password), row["user_id"]))
+            else:
+                conn.execute(
+                    "INSERT INTO users (email, student_id, full_name, password_hash, created_at, verified_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (email, student_id(email), name, hash_password(password), now, None if confirm else now))
+        if not confirm:
+            return self.authenticate(email, password)
+        with self._connect() as conn:
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        return self._public(user), self.issue_verification(user["user_id"], force=True)
+
+    # ------------------------------------------------------- rate limits
+    def recent_hits(self, key: str, seconds: int) -> int:
+        """How many times `key` was recorded in the last `seconds`. In the database,
+        so every instance of the site counts the same attempts."""
+        since = (_now() - timedelta(seconds=seconds)).isoformat()
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS n FROM rate_hits WHERE key = ? AND at > ?",
+                               (key, since)).fetchone()
+        return int(row["n"])
+
+    def record_hit(self, *keys: str) -> None:
+        now = _now()
+        with self._connect() as conn:
+            for key in keys:
+                conn.execute("INSERT INTO rate_hits (key, at) VALUES (?, ?)", (key, now.isoformat()))
+            if secrets.randbelow(50) == 0:          # now and then, forget what's a day old
+                conn.execute("DELETE FROM rate_hits WHERE at < ?", ((now - timedelta(days=1)).isoformat(),))
+
+    def clear_hits(self, key: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM rate_hits WHERE key = ?", (key,))
+
+    def issue_verification(self, user_id: int, force: bool = False) -> str | None:
+        """A one-time link token that confirms the account's address; None when one
+        went out under a minute ago (unless `force`), so a form can't flood an inbox."""
+        now = _now()
+        with self._connect() as conn:
+            if not force and conn.execute(
+                    "SELECT 1 FROM email_verifications WHERE user_id = ? AND created_at > ?",
+                    (user_id, (now - timedelta(seconds=RESET_COOLDOWN_SECONDS)).isoformat())).fetchone():
+                return None
+            token = secrets.token_urlsafe(32)
+            conn.execute("DELETE FROM email_verifications WHERE user_id = ? OR expires_at < ?",
+                         (user_id, now.isoformat()))
+            conn.execute("INSERT INTO email_verifications (token_hash, user_id, created_at, expires_at)"
+                         " VALUES (?, ?, ?, ?)",
+                         (_token_hash(token), user_id, now.isoformat(),
+                          (now + timedelta(hours=VERIFY_HOURS)).isoformat()))
+        return token
+
+    def verify_email(self, token: str) -> dict:
+        """Spend a confirmation link: the account opens."""
+        expired = AuthError("This link has expired or has already been used. "
+                            "Sign in to get a new one.", "token")
+        if not token:
+            raise expired
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT u.* FROM email_verifications v JOIN users u ON u.user_id = v.user_id"
+                " WHERE v.token_hash = ? AND v.expires_at > ?",
+                (_token_hash(token), _now().isoformat())).fetchone()
+            if not row:
+                raise expired
+            conn.execute("UPDATE users SET verified_at = ? WHERE user_id = ?", (_now().isoformat(), row["user_id"]))
+            conn.execute("DELETE FROM email_verifications WHERE user_id = ?", (row["user_id"],))
+        return self._public(row)
 
     def authenticate(self, email: str, password: str) -> dict:
         try:
@@ -578,6 +699,8 @@ class UserStore:
             row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if not row or not verify_password(password, row["password_hash"]):
             raise AuthError("Email or password is wrong.", "password")
+        if not row["verified_at"]:
+            raise Unconfirmed(self._public(row))
         return self._public(row)
 
     # ------------------------------------------------------ password change
@@ -647,8 +770,9 @@ class UserStore:
             validate_password(password, row["email"])
             if verify_password(password, row["password_hash"]):
                 raise AuthError("Choose a password you haven't used for this account.", "password")
-            conn.execute("UPDATE users SET password_hash = ? WHERE user_id = ?",
-                         (hash_password(password), row["user_id"]))
+            # the link came to the address, so it is theirs: confirmed too
+            conn.execute("UPDATE users SET password_hash = ?, verified_at = COALESCE(verified_at, ?)"
+                         " WHERE user_id = ?", (hash_password(password), _now().isoformat(), row["user_id"]))
             conn.execute("DELETE FROM password_resets WHERE user_id = ?", (row["user_id"],))
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["user_id"],))
         return self._public(row)
@@ -678,7 +802,8 @@ class UserStore:
             row = conn.execute(
                 "SELECT s.user_id, u.email, u.student_id, u.full_name"
                 " FROM sessions s LEFT JOIN users u ON u.user_id = s.user_id"
-                " WHERE s.token_hash = ? AND s.expires_at > ?",
+                " WHERE s.token_hash = ? AND s.expires_at > ?"
+                " AND (s.user_id IS NULL OR u.verified_at IS NOT NULL)",
                 (_token_hash(token), _now().isoformat())).fetchone()
         if not row:
             return None

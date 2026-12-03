@@ -1,5 +1,5 @@
 """
-Outgoing mail: for now, only the password-reset link.
+Outgoing mail: the password-reset link and the link that confirms a new account's address.
 
 Two ways out, configured by environment variables:
 
@@ -35,6 +35,7 @@ log = logging.getLogger("campus.mail")
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 SENDER_NAME = "SDU Campus Assistant"
 SUBJECT = "Reset your SDU Campus Assistant password"
+VERIFY_SUBJECT = "Confirm your SDU Campus Assistant account"
 
 
 def mail_configured() -> bool:
@@ -64,24 +65,50 @@ def _texts(link: str, minutes: int) -> tuple[str, str]:
     return text, html
 
 
+def _verify_texts(link: str, hours: int) -> tuple[str, str]:
+    text = (
+        "Someone — hopefully you — created an SDU Campus Assistant account with this address.\n\n"
+        f"Confirm it's yours to open the account (the link works once, for {hours} hours):\n\n"
+        f"{link}\n\n"
+        "If it wasn't you, ignore this email: without the link the account never opens.\n"
+    )
+    html = (
+        "<p>Someone — hopefully you — created an SDU Campus Assistant account with this address.</p>"
+        f'<p><a href="{escape(link)}">Confirm it\'s you</a> — the link works once, for {hours} hours.</p>'
+        f'<p style="color:#555">If the button does not open, copy this address:<br>{escape(link)}</p>'
+        "<p>If it wasn't you, ignore this email: without the link the account never opens.</p>"
+    )
+    return text, html
+
+
 def send_reset_link(email: str, link: str, minutes: int) -> bool:
-    """Mail the link. True when the mail service accepted it; a failure is
+    """Mail the reset link. True when the mail service accepted it; a failure is
     logged, because the person has already been answered."""
+    text, html = _texts(link, minutes)
+    return _send(email, SUBJECT, text, html, "password reset", link)
+
+
+def send_verify_link(email: str, link: str, hours: int) -> bool:
+    """Mail the link that confirms a new account's address."""
+    text, html = _verify_texts(link, hours)
+    return _send(email, VERIFY_SUBJECT, text, html, "address confirmation", link)
+
+
+def _send(email: str, subject: str, text: str, html: str, what: str, link: str) -> bool:
     if os.environ.get("CAMPUS_BREVO_API_KEY"):
-        return _send_brevo(email, link, minutes)
+        return _send_brevo(email, subject, text, html, what)
     if os.environ.get("CAMPUS_SMTP_HOST"):
-        return _send_smtp(email, link, minutes)
+        return _send_smtp(email, subject, text, html, what)
     log.warning("No mail service configured (CAMPUS_BREVO_API_KEY or CAMPUS_SMTP_HOST) — "
-                "password reset link for %s: %s", email, link)
+                "%s link for %s: %s", what, email, link)
     return False
 
 
-def _send_brevo(email: str, link: str, minutes: int) -> bool:
-    text, html = _texts(link, minutes)
+def _send_brevo(email: str, subject: str, text: str, html: str, what: str) -> bool:
     payload = {
         "sender": {"email": _sender(), "name": SENDER_NAME},
         "to": [{"email": email}],
-        "subject": SUBJECT,
+        "subject": subject,
         "textContent": text,
         "htmlContent": html,
     }
@@ -91,21 +118,20 @@ def _send_brevo(email: str, link: str, minutes: int) -> bool:
                  "content-type": "application/json", "accept": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            log.info("Password reset email to %s accepted by Brevo (%s)", email, response.status)
+            log.info("The %s email to %s was accepted by Brevo (%s)", what, email, response.status)
             return True
     except urllib.error.HTTPError as err:
         # Brevo says why: an unverified sender, a bad key, a blocked account
-        log.error("Brevo refused the password reset email to %s: %s %s",
-                  email, err.code, err.read().decode(errors="replace")[:500])
+        log.error("Brevo refused the %s email to %s: %s %s",
+                  what, email, err.code, err.read().decode(errors="replace")[:500])
     except OSError:
-        log.exception("Could not reach Brevo to send the password reset email to %s", email)
+        log.exception("Could not reach Brevo to send the %s email to %s", what, email)
     return False
 
 
-def _send_smtp(email: str, link: str, minutes: int) -> bool:
-    text, html = _texts(link, minutes)
+def _send_smtp(email: str, subject: str, text: str, html: str, what: str) -> bool:
     msg = EmailMessage()
-    msg["Subject"] = SUBJECT
+    msg["Subject"] = subject
     msg["From"] = _sender()
     msg["To"] = email
     msg.set_content(text)
@@ -129,5 +155,5 @@ def _send_smtp(email: str, link: str, minutes: int) -> bool:
         return True
     except (OSError, smtplib.SMTPException):
         # the request has already been answered; all that is left is to say so
-        log.exception("Could not send the password reset email to %s", email)
+        log.exception("Could not send the %s email to %s", what, email)
         return False

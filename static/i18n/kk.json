@@ -682,7 +682,8 @@
   "Administrators' answer": "Әкімшілер жауабы:",
   "Sent {when}": "{when} жіберілді",
   "All done": "Барлығы қаралды",
-  "{n} still open": "{n} әлі ашық"
+  "{n} still open": "{n} әлі ашық",
+  "Confirming your address…": "Мекенжай расталуда…"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",
@@ -1204,6 +1205,10 @@
   "On the way, take the ramp {where}.": "Жолда {where} пандусты пайдаланыңыз.",
   "past the Block E wing": "E блогының қанатынан кейін",
   "past the Block F wing": "F блогының қанатынан кейін",
-  "Take the ramp {where}.": "{where} пандусты пайдаланыңыз."
+  "Take the ramp {where}.": "{where} пандусты пайдаланыңыз.",
+  "This link has expired or has already been used. Sign in to get a new one.": "Сілтеменің мерзімі өтті немесе ол пайдаланылған. Жаңасын алу үшін кіріңіз.",
+  "Almost there: we sent a link to {email}. Open it to finish creating your account; it works for {n} hours. No letter? Check the spam folder.": "Аз қалды: {email} мекенжайына сілтеме жібердік. Аккаунтты жасауды аяқтау үшін оны ашыңыз; ол {n} сағат жарамды. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
+  "Confirm your address first: we sent a link to {email}. Open it and you're in. No letter? Check the spam folder.": "Алдымен мекенжайыңызды растаңыз: {email} мекенжайына сілтеме жібердік. Оны ашсаңыз, кіресіз. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
+  "Too many attempts. Wait {n} minutes and try again.": "Әрекет тым көп. {n} минут күтіп, қайталап көріңіз."
  }
 }

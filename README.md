@@ -152,6 +152,18 @@ Verified); send a report and find it in the list (US27, Verified); run
 `python3 tools/measure.py --out docs/perf/<date>.md` on campus Wi-Fi against
 the deployed site (US28, Verified: the story measures there, not here).
 
+## Security pass — December 2026
+
+A review after Sprint 7 found three gaps; `tests/test_security.py` checks each.
+
+| Finding | What the site does now |
+|---|---|
+| **Anyone could take an address.** Sign-up let any free `@sdu.edu.kz` address in at once, and administrators are named by address (`CAMPUS_ADMINS`) | On the live site (mail set up, a public address) a new account opens only from a link mailed to its address (24 hours, once; `POST /api/auth/verify`). An address registered but never confirmed can be registered again by its owner: the password is replaced and the new link goes to the owner's mailbox, so whoever typed it first can't keep it. Signing in before confirming sends a fresh link (one a minute). A reset link confirms the address too. Accounts from before count as confirmed (once, when the column arrives). A developer's machine without mail lets an account in at once, as before |
+| **Nothing limited attempts** | Counted in the database, so all instances share them: 10 wrong passwords per address and 30 per network in 15 minutes (a sign-in that works clears the address's count; the right password waits too, so the limit doesn't tell a guesser when they hit), 10 sign-ups and 10 reset links per network an hour, 10 reports per account and 30 per network an hour. Over the limit: 429 with a sentence. `CAMPUS_RATE_LIMITS=0` switches them off for the tests |
+| **No security headers** | Every answer: `X-Frame-Options: DENY` and `frame-ancestors 'none'` (no page, `/admin` included, inside another site's frame), `nosniff`, `Referrer-Policy`, a `Permissions-Policy` with the camera, microphone and location off. A full script policy is left for its own pass: the pages run small inline scripts and the poster reader loads from cdn.jsdelivr.net |
+
+Already in place, and checked again: session cookie `HttpOnly`, `Secure`, `SameSite=Lax` with HSTS; PBKDF2 password hashes; parameterised SQL everywhere; every `/api/admin/*` checks the role on the server; answers and reports are escaped where shown; sign-in only sends you back to a page of this site; error pages show no internals. The Postgres path was run end to end (an old database migrated by the new code) in a throwaway container.
+
 ## Events from SDU Life — November 2026
 
 SDU Life (`life.sdu.edu.kz`), the university's student platform, lists the
@@ -768,6 +780,7 @@ docker run -p 8000:8000 sdu-campus
 | `CAMPUS_SECURE_COOKIES` | off | Set to `true` when serving over HTTPS |
 | `SDULIFE_SYNC` | on | `0` stops copying events from SDU Life (life.sdu.edu.kz) |
 | `CAMPUS_ADMINS` | unset | Comma-separated SDU addresses of the accounts that may add, change and delete events, open `/admin` and correct rooms and services (US26); nobody when unset |
+| `CAMPUS_RATE_LIMITS` | on | `0` switches off the limits on attempts (10 wrong passwords per address and 30 per network in 15 minutes; 10 sign-ups, 10 reset links, 10 reports per account and 30 per network an hour); the tests set it, the live site never should |
 | `CAMPUS_SEED_ACCOUNT` | unset | `<email>:<password>` — one account recreated at every start, so a shared link keeps working on hosting with no persistent disk |
 | `CAMPUS_SEED_NAME` | `SDU Student` | The full name for that account (every account has one) |
 | `CAMPUS_PUBLIC_URL` | unset | The site's address, e.g. `https://sdu-campus-assistant.vercel.app` — reset links are built from it; on Vercel it defaults to the production address |
