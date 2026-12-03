@@ -123,7 +123,7 @@ CREATE TABLE landmarks (
     landmark_id TEXT PRIMARY KEY,
     floor_id    TEXT NOT NULL REFERENCES floors(floor_id) ON DELETE CASCADE,
     name        TEXT NOT NULL,
-    type        TEXT,               -- exit / amenity / elevator / stairs / entrance
+    type        TEXT,               -- exit / amenity / elevator / ramp / stairs / entrance / level (a few steps with a ramp beside them)
     x           REAL NOT NULL,
     y           REAL NOT NULL
 );
@@ -192,6 +192,12 @@ INSERT INTO "landmarks" VALUES('LIFT_H3','H-3','lift at the start of the Block H
 INSERT INTO "landmarks" VALUES('LIFT_I1','I-1','lift at the start of the Block I wing','elevator',429.5,1100.1);
 INSERT INTO "landmarks" VALUES('LIFT_I2','I-2','lift at the start of the Block I wing','elevator',419.8,1062.3);
 INSERT INTO "landmarks" VALUES('LIFT_I3','I-3','lift at the start of the Block I wing','elevator',399.8,1051.0);
+INSERT INTO "landmarks" VALUES('LEVEL_C1','C-1','between the main lobby and Block D','level',410.0,418.0);
+INSERT INTO "landmarks" VALUES('LEVEL_D1','D-1','in the middle of Block D','level',410.0,842.0);
+INSERT INTO "landmarks" VALUES('LEVEL_E1','E-1','past the Block E wing','level',410.0,1178.0);
+INSERT INTO "landmarks" VALUES('LEVEL_F1','F-1','past the Block F wing','level',390.0,354.0);
+INSERT INTO "landmarks" VALUES('LEVEL_GH1','H-1','between Blocks G and H','level',390.0,966.0);
+INSERT INTO "landmarks" VALUES('LEVEL_HI1','H-1','between Blocks H and I','level',390.0,1228.0);
 CREATE TABLE nav_edges (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     from_node_id  TEXT NOT NULL REFERENCES nav_nodes(node_id) ON DELETE CASCADE,

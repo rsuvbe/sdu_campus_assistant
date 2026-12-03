@@ -695,7 +695,14 @@
   "{room} · Floor {floor}, Block {block}": "{room} · Этаж {floor}, блок {block}",
   "{subject} in {n} min": "{subject} через {n} мин",
   "{subject}, {day} {start} to {end}, {room}": "{subject}, {day} с {start} до {end}, {room}",
-  "{subject}: choose its room from the list, or untick it.": "{subject}: выберите аудиторию из списка или снимите отметку."
+  "{subject}: choose its room from the list, or untick it.": "{subject}: выберите аудиторию из списка или снимите отметку.",
+  "between the main lobby and Block D": "между главным холлом и блоком D",
+  "in the middle of Block D": "в середине блока D",
+  "between Blocks G and H": "между блоками G и H",
+  "between Blocks H and I": "между блоками H и I",
+  "Ramp {where}": "Пандус {where}",
+  "past the Block E wing": "за крылом блока E",
+  "past the Block F wing": "за крылом блока F"
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",
@@ -1257,6 +1264,14 @@
   "{title} is on {when}. SDU Life doesn't say where yet.": "{title} — {when}. SDU Life пока не сообщает место.",
   "{type} {hall} — one of the round “barrels”": "{type} {hall} — одна из круглых «бочек»",
   "{weekday} {day} {month}": "{weekday} {day} {month}",
-  "{what} · Floor {floor}, Block {block}": "{what} · Этаж {floor}, блок {block}"
+  "{what} · Floor {floor}, Block {block}": "{what} · Этаж {floor}, блок {block}",
+  "between the main lobby and Block D": "между главным холлом и блоком D",
+  "in the middle of Block D": "в середине блока D",
+  "between Blocks G and H": "между блоками G и H",
+  "between Blocks H and I": "между блоками H и I",
+  "On the way, take the ramp {where}.": "По пути воспользуйтесь пандусом {where}.",
+  "past the Block E wing": "за крылом блока E",
+  "past the Block F wing": "за крылом блока F",
+  "Take the ramp {where}.": "Воспользуйтесь пандусом {where}."
  }
 }

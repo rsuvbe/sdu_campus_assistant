@@ -1024,9 +1024,9 @@ a.dir-row { color: inherit; text-decoration: none; }
 /* exits and stairs: the evacuation plans' own squares, drawn with the icon family */
 .plan .mark rect { fill: var(--exit); stroke: var(--map-room); stroke-width: 2.5; }
 .plan .mark.exit rect { fill: var(--exit); }
-.plan .mark.stairs rect, .plan .mark.elevator rect { fill: var(--navy); }
+.plan .mark.stairs rect, .plan .mark.elevator rect, .plan .mark.ramp rect, .plan .mark.level rect { fill: var(--navy); }
 .plan .mark use { color: #fff; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.plan .mark.stairs use, .plan .mark.elevator use { color: var(--on-navy); }
+.plan .mark.stairs use, .plan .mark.elevator use, .plan .mark.ramp use, .plan .mark.level use { color: var(--on-navy); }
 
 /* the route on the plan: a line down the corridors in the destination colour,
    on a casing of room colour so it reads over any fill, its corners rounded,

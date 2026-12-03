@@ -655,7 +655,14 @@
   "{room} · Floor {floor}, Block {block}": "{room} · {floor}-қабат, {block} блогы",
   "{subject} in {n} min": "{subject} — {n} минуттан кейін",
   "{subject}, {day} {start} to {end}, {room}": "{subject}, {day} {start}–{end}, {room}",
-  "{subject}: choose its room from the list, or untick it.": "{subject}: тізімнен аудиторияны таңдаңыз немесе белгіні алыңыз."
+  "{subject}: choose its room from the list, or untick it.": "{subject}: тізімнен аудиторияны таңдаңыз немесе белгіні алыңыз.",
+  "between the main lobby and Block D": "басты холл мен D блогы арасында",
+  "in the middle of Block D": "D блогының ортасында",
+  "between Blocks G and H": "G және H блоктары арасында",
+  "between Blocks H and I": "H және I блоктары арасында",
+  "Ramp {where}": "Пандус: {where}",
+  "past the Block E wing": "E блогының қанатынан кейін",
+  "past the Block F wing": "F блогының қанатынан кейін"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",
@@ -1169,6 +1176,14 @@
   "{title} is on {when}. SDU Life doesn't say where yet.": "{title} — {when}. SDU Life орнын әлі айтпайды.",
   "{type} {hall} — one of the round “barrels”": "{type} {hall} — дөңгелек «бочкалардың» бірі",
   "{weekday} {day} {month}": "{weekday} {day} {month}",
-  "{what} · Floor {floor}, Block {block}": "{what} · {floor}-қабат, {block} блогы"
+  "{what} · Floor {floor}, Block {block}": "{what} · {floor}-қабат, {block} блогы",
+  "between the main lobby and Block D": "басты холл мен D блогы арасында",
+  "in the middle of Block D": "D блогының ортасында",
+  "between Blocks G and H": "G және H блоктары арасында",
+  "between Blocks H and I": "H және I блоктары арасында",
+  "On the way, take the ramp {where}.": "Жолда {where} пандусты пайдаланыңыз.",
+  "past the Block E wing": "E блогының қанатынан кейін",
+  "past the Block F wing": "F блогының қанатынан кейін",
+  "Take the ramp {where}.": "{where} пандусты пайдаланыңыз."
  }
 }

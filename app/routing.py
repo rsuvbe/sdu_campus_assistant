@@ -42,6 +42,10 @@ LIFT_COST = 360.0
 LIFT_FLOOR_COST = 40.0
 # landmarks that join floors without a step: a lift, or a ramp between levels
 STEP_FREE_LINKS = ("elevator", "ramp")
+# a change of level along one floor: a few steps with a ramp beside them, in the
+# central corridor. Walked over either way, so it changes no route: a step-free
+# walk says to take the ramp there
+LEVEL = "level"
 CLEAR = 9.0             # how far an open-floor path keeps from a room's corner
 SAMPLE = 9.0            # spacing of the indoor checks along a step
 OPEN_REACH = 560.0      # longest single straight step across open floor
@@ -271,6 +275,7 @@ class Router:
         self.spines: dict[int, dict] = {}
         self.stairs: dict[str, dict] = {}        # node -> {core, name}
         self.lifts: dict[str, dict] = {}         # node -> {core, name, kind}: lifts and ramps (US25)
+        self.levels: dict[int, list] = {}        # floor -> the steps-and-ramp places along it (US25)
         self.unreached: list[str] = []           # rooms the graph could not join (tests keep it empty)
         self._geo: dict[int, _Floor] = {}
         self._lobby_centre: dict[int, tuple[float, float]] = {}
@@ -413,10 +418,14 @@ class Router:
             if fl["floor_number"] != floor:
                 continue
             for lm in items:
-                if lm["type"] not in ("exit", "stairs") + STEP_FREE_LINKS:
+                if lm["type"] not in ("exit", "stairs", LEVEL) + STEP_FREE_LINKS:
                     continue
                 at = self.map.to_map(fl["sheet_id"], lm["x"], lm["y"])
                 if at is None:
+                    continue
+                if lm["type"] == LEVEL:
+                    # a line across the corridor and the open floor beside it, level with the mark
+                    self.levels.setdefault(floor, []).append({"y": at[1], "name": lm["name"]})
                     continue
                 self._landmark(floor, geo, lm, fl["building_id"], at)
 
@@ -803,7 +812,7 @@ class Router:
                                                start=start["label"], end=end["label"])}
         _, nodes, edges = found
         legs = self._legs(nodes, edges)
-        steps, signs, step_floors = self._describe(legs, start, end)
+        steps, signs, step_floors = self._describe(legs, start, end, step_free)
         # a step may open on a place's name: "the restroom opens straight onto..."
         steps = [step[0].upper() + step[1:] for step in steps]
         floors = []
@@ -905,10 +914,27 @@ class Router:
         holding = [b for b in blocks if b["y0"] <= y <= b["y1"]] or blocks
         return min(holding, key=lambda b: abs((b["y0"] + b["y1"]) / 2 - y))
 
-    def _describe(self, legs: list[dict], start: dict, end: dict) -> tuple[list[str], list[dict], list[int]]:
+    def _level_changes(self, leg: dict) -> list[str]:
+        """The steps-and-ramp places a stretch of walking crosses, in order."""
+        if leg["kind"] in ("stairs", "lift"):
+            return []
+        floor = leg["floor"]
+        reach = self.spines[floor]["x"] + SHORT_LEG if floor in self.spines else math.inf
+        found = []
+        for p, q in zip(leg["points"], leg["points"][1:]):
+            if min(p[0], q[0]) > reach:             # out along a wing: no change of level there
+                continue
+            crossed = [lv for lv in self.levels.get(floor, []) if (p[1] - lv["y"]) * (q[1] - lv["y"]) < 0]
+            crossed.sort(key=lambda lv: abs(lv["y"] - p[1]))
+            found += [lv["name"] for lv in crossed]
+        return found
+
+    def _describe(self, legs: list[dict], start: dict, end: dict,
+                  step_free: bool = False) -> tuple[list[str], list[dict], list[int]]:
         """Steps a person can follow while walking: one per corridor, wing or
         staircase, each saying which way to turn and where it ends."""
         steps: list[str] = []
+        said_at: dict[int, int] = {}            # leg -> the step its walking is told in
         signs: list[dict] = []
         end_room = self.rooms.get(end["key"]) if end["kind"] == "room" else None
         # "floor": a floor just reached by stairs, said with the next step;
@@ -951,6 +977,7 @@ class Router:
         heading = None
         i = 0
         while i < len(legs):
+            said_at[i] = len(steps)
             leg = legs[i]
             nxt = legs[i + 1] if i + 1 < len(legs) else None
             kind = leg["kind"]
@@ -1167,6 +1194,25 @@ class Router:
                 continue
             i += 1
 
+        # US25: a change of level on the way (a few steps with a ramp beside them)
+        # is said on a step-free walk, with the step that walks over it; an
+        # ordinary walk just goes over the steps
+        if steps and step_free:
+            told, by_step = set(), {}
+            for j, leg in enumerate(legs):
+                names = [n for n in self._level_changes(leg) if n not in told]
+                told.update(names)
+                if names:
+                    k = min(said_at[max(i for i in said_at if i <= j)] if any(i <= j for i in said_at) else 0,
+                            len(steps) - 1)
+                    by_step.setdefault(k, []).extend(t(n) for n in names)
+            for k, where in by_step.items():
+                where = human_list(where)
+                if k == len(steps) - 1 and k > 0:
+                    # the last step finds the room: the level is crossed before that
+                    steps[k] = t("Take the ramp {where}.", where=where) + " " + steps[k]
+                else:
+                    steps[k] += " " + t("On the way, take the ramp {where}.", where=where)
         signs.extend(self._arrival_signs(end, end_room))
         return [s[0].upper() + s[1:] for s in steps], signs, step_floors
 

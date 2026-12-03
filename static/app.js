@@ -1077,12 +1077,13 @@ function buildFloor(floor, host) {
       b.annex ? t("annex — mirrors H") : t("Block {block}", { block: b.id });
   });
 
-  // exits and stairs are drawn; amenities like the Wi-Fi zone are already part of the plan
+  // exits, stairs, lifts and ramps are drawn; amenities like the Wi-Fi zone are already part of the plan
+  const markIcon = { stairs: "#i-stairs", elevator: "#i-lift", ramp: "#i-ramp", level: "#i-ramp" };
   floor.landmarks.filter((lm) => lm.type !== "amenity").forEach((lm) => {
     const g = el("g", { class: `mark ${lm.type}` }, marks);
     el("rect", { x: lm.x - 13, y: lm.y - 13, width: 26, height: 26, rx: 3 }, g);
-    el("use", { href: lm.type === "stairs" ? "#i-stairs" : "#i-exit", x: lm.x - 9, y: lm.y - 9, width: 18, height: 18 }, g);
-    el("title", {}, g).textContent = lm.name;
+    el("use", { href: markIcon[lm.type] || "#i-exit", x: lm.x - 9, y: lm.y - 9, width: 18, height: 18 }, g);
+    el("title", {}, g).textContent = lm.type === "level" ? t("Ramp {where}", { where: lm.name }) : lm.name;
   });
 
 

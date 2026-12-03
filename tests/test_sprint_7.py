@@ -544,3 +544,23 @@ def test_us28_pass_search_and_route_answer_within_three_seconds(student):
 
 def test_us28_deferred_no_load_test_tool_ships():
     assert not (BASE_DIR / "tools" / "loadtest.py").exists()
+
+
+def test_us25_the_ramps_beside_the_corridor_steps_are_said_on_a_step_free_walk():
+    """The floor-1 corridor has a few steps between some blocks, a ramp beside
+    each (SDU colour map, 2026-12-03). A step-free walk along it is told to take
+    the ramps, in the order it reaches them; an ordinary one is not told."""
+    router = index.router if hasattr(index, "router") else main.router
+    start, end = router.place("exit", "EXIT_F1_MAIN"), router.place("room", "H109")
+    free = " ".join(router.route(start, end, step_free=True)["steps"])
+    order = ["between the main lobby and Block D", "in the middle of Block D", "past the Block E wing",
+             "past the Block F wing", "between Blocks G and H"]
+    at = [free.find(w) for w in order]
+    assert all(a >= 0 for a in at) and at == sorted(at), free
+    assert "between Blocks H and I" not in free           # H109 is short of it
+    assert not any(w in free for w in STAIR_WORDS), free
+    plain = " ".join(router.route(start, end)["steps"])
+    assert "ramp" not in plain and "between the main lobby and Block D" not in plain
+    # a walk that crosses no change of level is not told of one
+    assert "ramp" not in " ".join(router.route(router.place("room", "D124"), router.place("room", "D128"),
+                                               step_free=True)["steps"])

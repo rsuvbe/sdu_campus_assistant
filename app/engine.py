@@ -2001,6 +2001,8 @@ class CampusIndex:
             candidates = []  # no plan of our own, don't point at Block H's exits
         best, best_d = None, None
         for lm in candidates:
+            if lm["type"] == "level":
+                continue  # a change of level is a stretch of corridor, not a thing to look for
             if lm["name"].lower() == display_code(room).lower():
                 continue  # the wardrobe is no landmark for the wardrobe
             d = ((lm["x"] - room["x"]) ** 2 + (lm["y"] - room["y"]) ** 2) ** 0.5
