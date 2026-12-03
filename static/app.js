@@ -454,7 +454,7 @@ function fillPlaces() {
     .forEach((lm) => add(capitalise(lm.en || lm.name), capitalise(lm.name))));
   state.floors.forEach((f) => f.rooms.forEach((r) => add(r.ask || r.code,
     t("{room} · Floor {floor}, Block {block}", { room: r.label, floor: f.floor, block: r.block }))));
-  (state.grounds?.buildings || []).forEach((b) => add(b.ask, `${b.label} · ${b.sub}`));
+  (state.grounds?.buildings || []).forEach((b) => add(b.ask, b.sub ? `${b.label} · ${b.sub}` : b.label));
   list.innerHTML = opts.join("");
 }
 
@@ -766,7 +766,7 @@ function renderCard(d) {
       <div class="card-id site-id">
         <div class="id-main">
           <h3 class="code named">${esc(d.title)}</h3>
-          <p class="id-sub">${esc(b.hall ? t("In {place}", { place: b.label }) : capitalise(b.sub))}</p>
+          ${b.hall || b.sub ? `<p class="id-sub">${esc(b.hall ? t("In {place}", { place: b.label }) : capitalise(b.sub))}</p>` : ""}
         </div>
       </div>
       <p class="lede">${esc(d.summary)}</p>
@@ -885,7 +885,7 @@ function translateMap(floors, grounds) {
   });
   if (!grounds) return;
   (grounds.grounds || []).forEach((g) => { if (g.label) g.label = t(g.label); });
-  (grounds.buildings || []).forEach((b) => { b.label = t(b.label); b.sub = t(b.sub); });
+  (grounds.buildings || []).forEach((b) => { b.label = t(b.label); b.sub = b.sub ? t(b.sub) : ""; });
   (grounds.labels || []).forEach((l) => { l.text = t(l.text); if (l.sub) l.sub = t(l.sub); });
 }
 
@@ -902,10 +902,98 @@ const path = (points) => points.map((p) => `${p[0]},${p[1]}`).join(" ");
 // a route, puts the same drawing back instead of building it again
 const drawnFloors = new Map();
 
+// Every name stays inside its room's walls. A label a little too long gets a
+// smaller font; a long name of several words ("Учебное пространство") goes on
+// two lines, smaller if it still must; nothing goes below 60 % of its size.
+// The room's width is taken along the label (rooms in a slanting wing are
+// drawn turned) and, in a round hall, across the circle at the label's height.
+// Measured all at once, then changed: one layout, not one per label.
+const LABEL_MARGIN = 8, LABEL_SHRINK = 0.72, LABEL_MIN = 0.6;
+function labelRoom(text, lift = 0) {
+  // `lift`: how far above the label's own line the text sits (a wrapped first line)
+  const shape = text.parentNode.querySelector("polygon, circle");
+  if (!shape) return Infinity;
+  if (shape.tagName === "circle") {
+    const r = shape.r.baseVal.value, dy = text.y.baseVal[0].value - lift - shape.cy.baseVal.value;
+    // a curved wall closes in at the corners of a line: keep further from it
+    return 2 * Math.sqrt(Math.max(0, r * r - dy * dy)) - 12;
+  }
+  const turn = /rotate\(([-\d.]+)/.exec(text.getAttribute("transform") || "");
+  const a = (turn ? +turn[1] : 0) * Math.PI / 180;
+  const along = [...shape.points].map((p) => p.x * Math.cos(a) + p.y * Math.sin(a));
+  return Math.max(...along) - Math.min(...along);
+}
+function twoLines(words) {
+  // the split that keeps the longer line shortest
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(" "), b = words.slice(i).join(" ");
+    if (!best || Math.max(a.length, b.length) < Math.max(best[0].length, best[1].length)) best = [a, b];
+  }
+  return best;
+}
+// A label's width in plan units, measured with the label's own font on a canvas.
+// Not getComputedTextLength(): the browser lays SVG text out in screen pixels,
+// so with the plan zoomed out a 15-unit label measures in steps (13-16 units all
+// came out the same) and nothing could be fitted reliably.
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textWidth(tx, text = tx.textContent, size = null) {
+  const cs = getComputedStyle(tx);
+  measureCtx.font = `${cs.fontWeight} ${size ?? parseFloat(cs.fontSize)}px ${cs.fontFamily}`;
+  const spacing = parseFloat(cs.letterSpacing) || 0;
+  return measureCtx.measureText(text).width + spacing * text.length;
+}
+function fitRoomLabels(layer) {
+  const texts = [...layer.querySelectorAll("g.room > text")].filter((tx) => tx.textContent.trim());
+  texts.forEach((tx) => {
+    const room = labelRoom(tx), size = parseFloat(getComputedStyle(tx).fontSize);
+    const len = textWidth(tx, tx.textContent, size);
+    const fit = (room - LABEL_MARGIN) / len;
+    if (!(fit < 1)) return;
+    const words = tx.textContent.trim().split(/\s+/);
+    if (fit >= LABEL_SHRINK || words.length < 2 || tx.classList.contains("svc-name")) {
+      tx.style.fontSize = `${size * Math.max(fit, LABEL_MIN)}px`;
+      return;
+    }
+    const lines = twoLines(words);
+    // a line under the name (the hall's number, the floor, the office) stays where
+    // it is: the two lines go up and end where the one did; otherwise they centre
+    const below = tx.nextElementSibling?.tagName === "text";
+    const up = below ? 1.1 : 0.55;                       // the first line's lift, in em
+    const widths = lines.map((line) => textWidth(tx, line, size));
+    const fits = (scale) => lines.every((_, i) => {
+      const lift = (i ? up - 1.1 : up) * size * scale;
+      return widths[i] * scale <= labelRoom(tx, lift) - LABEL_MARGIN;
+    });
+    let scale = 1;
+    while (scale > LABEL_MIN && !fits(scale)) scale = Math.max(LABEL_MIN, scale - 0.04);
+    const x = tx.getAttribute("x");
+    tx.textContent = "";
+    lines.forEach((line, i) => {
+      const span = document.createElementNS(SVG_NS, "tspan");
+      span.setAttribute("x", x);
+      span.setAttribute("dy", i ? "1.1em" : `${-up}em`);
+      span.textContent = line;
+      tx.append(span);
+    });
+    if (scale < 1) tx.style.fontSize = `${size * scale}px`;
+  });
+}
+
 function drawFloor(floor) {
   const canvas = $("#canvas");
   const built = drawnFloors.get(floor) || buildFloor(floor, canvas);
   canvas.replaceChildren(built.svg, built.over);
+  if (built.fit) {
+    // names measured once, on screen, in the site's own font: measured in the
+    // fallback one before Onest arrives, every width would be wrong
+    const fit = built.fit;
+    built.fit = null;
+    const fonts = document.fonts
+      ? Promise.all(["700 15px Onest", "600 11px Onest"].map((f) => document.fonts.load(f, "Aa Аа Әә")))
+      : Promise.resolve();
+    fonts.catch(() => {}).then(fit);
+  }
   state.svg = built.svg;
   state.overSvg = built.over;
   state.focusLayer = built.focus;
@@ -913,8 +1001,8 @@ function drawFloor(floor) {
 }
 
 // The floors not on show are drawn ahead, while the page is idle, in a holder
-// out of sight (in the page, so names can be measured): switching to one then
-// only puts it in place.
+// out of sight: switching to one then only puts it in place and fits its names
+// (they can't be measured out of sight).
 function predrawFloors() {
   const holder = document.createElement("div");
   holder.className = "predraw";
@@ -960,7 +1048,7 @@ function drawGrounds(svg) {
                         "aria-label": t("Show {place}", { place: b.label }) }, named);
     el("polygon", { points: path(b.points) }, g);
     el("text", { class: "campus-name", x: b.x, y: b.y }, g).textContent = b.label;
-    el("text", { class: "campus-name sub", x: b.x, y: b.y }, g).textContent = b.sub;
+    if (b.sub) el("text", { class: "campus-name sub", x: b.x, y: b.y }, g).textContent = b.sub;
     const open = () => ask(b.ask, false);
     g.addEventListener("click", open);
     g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
@@ -1095,20 +1183,25 @@ function buildFloor(floor, host) {
   // the office name goes under the room number only where it fits between the
   // walls; a narrow room keeps its tint and says it on hover instead. All the
   // names go in first and are measured together: measuring one after taking
-  // another out would make the browser lay the whole plan out again each time
-  const fitting = serviceLabels.map(({ g, label, room }) => {
-    const xs = room.points.map((p) => p[0]), ys = room.points.map((p) => p[1]);
-    const sub = el("text", { class: "svc-name", x: room.x, y: room.y + 13 }, g);
-    sub.textContent = room.service;
-    return { sub, label, room, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  });
-  fitting.map((f) => f.height >= 40 && f.sub.getComputedTextLength() <= f.width - 10).forEach((fits, i) => {
-    const { sub, label, room } = fitting[i];
-    if (fits) label.setAttribute("y", room.y - 3);
-    else sub.remove();
-  });
+  // another out would make the browser lay the whole plan out again each time.
+  // Measured when the floor is first on screen (drawFloor): a floor drawn ahead
+  // sits out of sight, where the browser lays out no text and every name measures 0.
+  const fit = () => {
+    const fitting = serviceLabels.map(({ g, label, room }) => {
+      const xs = room.points.map((p) => p[0]), ys = room.points.map((p) => p[1]);
+      const sub = el("text", { class: "svc-name", x: room.x, y: room.y + 13 }, g);
+      sub.textContent = room.service;
+      return { sub, label, room, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    });
+    fitting.map((f) => f.height >= 40 && textWidth(f.sub) <= f.width - 10).forEach((fits, i) => {
+      const { sub, label, room } = fitting[i];
+      if (fits) label.setAttribute("y", room.y - 3);
+      else sub.remove();
+    });
+    fitRoomLabels(rooms);
+  };
 
-  const built = { svg, over, focus };
+  const built = { svg, over, focus, fit };
   drawnFloors.set(floor, built);
   if (campus) svg.append(campus);   // the campus's buildings and names over the plan
   // the Main building's name, for when the whole campus is in view: over the plan

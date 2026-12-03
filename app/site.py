@@ -25,7 +25,7 @@ SIZE = (2660.0, 4460.0)
 # an exit of floor 1 (its name on the plans) and walks the traced points to the
 # door; `say` is the walk outside, step by step.
 BUILDINGS = [
-    {"code": "SDU-LIFE", "label": "SDU Life Centre", "sub": "separate building",
+    {"code": "SDU-LIFE", "label": "SDU Life Centre", "sub": "",
      "aliases": ["sdu life", "sdu life centre", "sdu life center", "life centre", "life center",
                  "лайф центр", "сду лайф"],
      "halls": {"sport hall": "Sport Hall", "спортзал": "Sport Hall", "спорт зал": "Sport Hall",

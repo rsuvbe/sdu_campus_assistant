@@ -1009,7 +1009,7 @@ class CampusIndex:
         about = t(b["about"]) if not hall else t("{hall} is in {building}.", hall=t(hall),
                                                  building=t(b["label"])) + " " + t(b["about"])
         return {"kind": "site", "title": t(hall or b["label"]), "summary": about, "map": self._place_map(b),
-                "building": {"code": b["code"], "label": t(b["label"]), "sub": t(b["sub"]),
+                "building": {"code": b["code"], "label": t(b["label"]), "sub": t(b["sub"]) if b["sub"] else "",
                              "hall": t(hall) if hall else hall},
                 "suggestions": []}
 
