@@ -322,12 +322,27 @@ def register(request: Request, response: Response, background: BackgroundTasks,
     if confirm:
         user, token = made
         _send_confirmation(background, user["email"], token)
-        return {"confirm": "email", "email": user["email"],
+        return {"confirm": "email", "email": user["email"], "wait": users.start_waiting(user["user_id"]),
                 "message": i18n.t("Almost there: we sent a link to {email}. Open it to finish creating your "
                                   "account; it works for {n} hours. No letter? Check the spam folder.",
                                   email=user["email"], n=VERIFY_HOURS)}
     _set_session(response, made)
     return {"user": made}
+
+
+@app.post("/api/auth/wait", tags=["accounts"])
+def wait_for_confirmation(response: Response, token: str = Body(..., embed=True, max_length=100)):
+    """Asked every few seconds by the browser that registered: once the address is
+    confirmed (on a phone, say), this browser is signed in too. `waiting: true`
+    until then; 400 when the secret is unknown or expired."""
+    user = users.finish_waiting(token)
+    if user is False:
+        raise HTTPException(status_code=400, detail={"field": None, "message": i18n.t(
+            "This page stopped waiting. Sign in once your address is confirmed.")})
+    if user is None:
+        return {"waiting": True}
+    _set_session(response, user)
+    return {"user": user}
 
 
 @app.post("/api/auth/verify", tags=["accounts"])
@@ -357,7 +372,7 @@ def login(request: Request, response: Response, background: BackgroundTasks,
         # the right password for an account still waiting for its address: a fresh link
         _send_confirmation(background, wait.user["email"], users.issue_verification(wait.user["user_id"]))
         raise HTTPException(status_code=400, detail={
-            "field": "email", "confirm": True,
+            "field": "email", "confirm": True, "wait": users.start_waiting(wait.user["user_id"]),
             "message": i18n.t("Confirm your address first: we sent a link to {email}. Open it and you're in. "
                               "No letter? Check the spam folder.", email=wait.user["email"])})
     if RATE_LIMITS:

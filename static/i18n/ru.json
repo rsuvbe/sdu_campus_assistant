@@ -727,7 +727,8 @@
    "{n} ещё открыты",
    "{n} ещё открыто"
   ],
-  "Confirming your address…": "Подтверждаем адрес…"
+  "Confirming your address…": "Подтверждаем адрес…",
+  "This page opens by itself once you confirm, even from your phone.": "Эта страница откроется сама, как только вы подтвердите адрес, даже с телефона."
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",
@@ -1301,6 +1302,7 @@
   "This link has expired or has already been used. Sign in to get a new one.": "Ссылка устарела или уже использована. Войдите, чтобы получить новую.",
   "Almost there: we sent a link to {email}. Open it to finish creating your account; it works for {n} hours. No letter? Check the spam folder.": "Почти готово: мы отправили ссылку на {email}. Откройте её, чтобы завершить создание аккаунта; она действует {n} часа. Нет письма? Проверьте папку «Спам».",
   "Confirm your address first: we sent a link to {email}. Open it and you're in. No letter? Check the spam folder.": "Сначала подтвердите адрес: мы отправили ссылку на {email}. Откройте её, и вы войдёте. Нет письма? Проверьте папку «Спам».",
-  "Too many attempts. Wait {n} minutes and try again.": "Слишком много попыток. Подождите {n} минут и попробуйте снова."
+  "Too many attempts. Wait {n} minutes and try again.": "Слишком много попыток. Подождите {n} минут и попробуйте снова.",
+  "This page stopped waiting. Sign in once your address is confirmed.": "Эта страница перестала ждать. Войдите, когда подтвердите адрес."
  }
 }

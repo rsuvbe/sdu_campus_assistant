@@ -225,3 +225,43 @@ def test_every_answer_carries_the_security_headers(path):
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "camera=()" in res.headers["permissions-policy"]
+
+
+def test_the_browser_that_registered_opens_by_itself_when_the_phone_confirms(letters):
+    """Registered on a laptop, confirmed from the letter on a phone: the laptop,
+    which keeps asking, is signed in as soon as the address is confirmed."""
+    laptop = TestClient(app)
+    res = laptop.post("/api/auth/register", json={"email": OWNER, "password": PASSWORD, "full_name": "Aliya Zhunis"})
+    wait = res.json()["wait"]
+    assert laptop.post("/api/auth/wait", json={"token": wait}).json() == {"waiting": True}
+    assert laptop.get("/api/auth/me").status_code == 401
+    phone = TestClient(app)
+    assert phone.post("/api/auth/verify", json={"token": _token(letters[-1][1])}).status_code == 200
+    res = laptop.post("/api/auth/wait", json={"token": wait})
+    assert res.json()["user"]["email"] == OWNER
+    assert laptop.get("/api/auth/me").json()["user"]["email"] == OWNER
+    # the secret is spent; a made-up one gets nothing
+    assert laptop.post("/api/auth/wait", json={"token": wait}).status_code == 400
+    assert TestClient(app).post("/api/auth/wait", json={"token": "made-up"}).status_code == 400
+
+
+def test_a_squatter_waiting_on_an_address_is_dropped_when_its_owner_registers(letters):
+    squatter = TestClient(app)
+    wait = squatter.post("/api/auth/register", json={"email": OWNER, "password": OTHER_PASSWORD,
+                                                     "full_name": "Not Aliya"}).json()["wait"]
+    owner = TestClient(app)
+    mine = owner.post("/api/auth/register", json={"email": OWNER, "password": PASSWORD,
+                                                  "full_name": "Aliya Zhunis"}).json()["wait"]
+    owner.post("/api/auth/verify", json={"token": _token(letters[-1][1])})
+    assert squatter.post("/api/auth/wait", json={"token": wait}).status_code == 400
+    assert squatter.get("/api/auth/me").status_code == 401
+    assert TestClient(app).post("/api/auth/wait", json={"token": mine}).json()["user"]["email"] == OWNER
+
+
+def test_signing_in_before_confirming_waits_too(letters):
+    TestClient(app).post("/api/auth/register", json={"email": OWNER, "password": PASSWORD, "full_name": "Aliya Zhunis"})
+    c = TestClient(app)
+    detail = c.post("/api/auth/login", json={"email": OWNER, "password": PASSWORD}).json()["detail"]
+    assert detail["confirm"] and detail["wait"]
+    TestClient(app).post("/api/auth/verify", json={"token": _token(letters[-1][1])})
+    assert c.post("/api/auth/wait", json={"token": detail["wait"]}).json()["user"]["email"] == OWNER

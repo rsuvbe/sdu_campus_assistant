@@ -683,7 +683,8 @@
   "Sent {when}": "{when} жіберілді",
   "All done": "Барлығы қаралды",
   "{n} still open": "{n} әлі ашық",
-  "Confirming your address…": "Мекенжай расталуда…"
+  "Confirming your address…": "Мекенжай расталуда…",
+  "This page opens by itself once you confirm, even from your phone.": "Растағаныңыз бойда бұл бет өзі ашылады, телефоннан болса да."
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",
@@ -1209,6 +1210,7 @@
   "This link has expired or has already been used. Sign in to get a new one.": "Сілтеменің мерзімі өтті немесе ол пайдаланылған. Жаңасын алу үшін кіріңіз.",
   "Almost there: we sent a link to {email}. Open it to finish creating your account; it works for {n} hours. No letter? Check the spam folder.": "Аз қалды: {email} мекенжайына сілтеме жібердік. Аккаунтты жасауды аяқтау үшін оны ашыңыз; ол {n} сағат жарамды. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
   "Confirm your address first: we sent a link to {email}. Open it and you're in. No letter? Check the spam folder.": "Алдымен мекенжайыңызды растаңыз: {email} мекенжайына сілтеме жібердік. Оны ашсаңыз, кіресіз. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
-  "Too many attempts. Wait {n} minutes and try again.": "Әрекет тым көп. {n} минут күтіп, қайталап көріңіз."
+  "Too many attempts. Wait {n} minutes and try again.": "Әрекет тым көп. {n} минут күтіп, қайталап көріңіз.",
+  "This page stopped waiting. Sign in once your address is confirmed.": "Бұл бет күтуді тоқтатты. Мекенжайды растағаннан кейін кіріңіз."
  }
 }

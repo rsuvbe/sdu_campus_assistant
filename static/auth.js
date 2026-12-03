@@ -199,7 +199,8 @@ async function submit(event) {
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.confirm) {
       // the live site opens a new account from the link mailed to its address
-      showOk(data.message);
+      showOk(`${data.message} ${t("This page opens by itself once you confirm, even from your phone.")}`);
+      waitForConfirmation(data.wait);
       $("#password").value = "";
       checkPassword();
       button.disabled = false;
@@ -208,7 +209,11 @@ async function submit(event) {
     }
     if (res.ok) { enter(); return; }
     const detail = data.detail;
-    if (detail && typeof detail === "object") showError(detail.message, detail.field);
+    if (detail && detail.confirm && detail.wait) {
+      // the right password, the address not confirmed yet: a fresh link went out
+      showOk(`${detail.message} ${t("This page opens by itself once you confirm, even from your phone.")}`);
+      waitForConfirmation(detail.wait);
+    } else if (detail && typeof detail === "object") showError(detail.message, detail.field);
     else showError(typeof detail === "string" ? detail : t("Something went wrong. Try again."));
   } catch (err) {
     showError(t("Couldn't reach the server ({error}).", { error: err.message }));
@@ -339,6 +344,33 @@ document.addEventListener("click", (e) => {
   const target = e.target.closest("[data-mode]");
   if (target) setMode(target.dataset.mode);
 });
+// After registering, this page waits: the letter may be opened on a phone. Every
+// few seconds (and at once when the tab comes back into view) it asks whether
+// the address is confirmed; when it is, the server signs this browser in too.
+let waiting = null;
+function waitForConfirmation(token) {
+  if (!token) return;
+  if (waiting) clearInterval(waiting.timer);
+  const started = Date.now();
+  const ask = async () => {
+    if (!waiting || waiting.busy || document.hidden) return;
+    if (Date.now() - started > 24 * 3600 * 1000) { stopWaiting(); return; }
+    waiting.busy = true;
+    try {
+      const { res, data } = await postJSON("/api/auth/wait", { token });
+      if (res.ok && data.user) { stopWaiting(); enter(); return; }
+      if (!res.ok) { stopWaiting(); serverError(data); return; }
+    } catch { /* offline for a moment: ask again next time */ }
+    if (waiting) waiting.busy = false;
+  };
+  waiting = { timer: setInterval(ask, 3000), ask, busy: false };
+}
+function stopWaiting() {
+  if (waiting) clearInterval(waiting.timer);
+  waiting = null;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && waiting) waiting.ask(); });
+
 // The confirmation letter's link: #verify=… opens the account and signs it in.
 async function takeVerifyLink() {
   const found = location.hash.match(/(?:^#|&)verify=([\w-]+)/);

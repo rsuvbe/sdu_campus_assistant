@@ -279,6 +279,14 @@ SQLITE_SCHEMA = """
         at  TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits(key, at);
+    -- the browser that registered, waiting for the address to be confirmed (maybe on a
+    -- phone): it signs in by itself once it is
+    CREATE TABLE IF NOT EXISTS pending_logins (
+        token_hash TEXT PRIMARY KEY,
+        user_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    );
     -- one-time links that prove an address belongs to whoever registered it
     CREATE TABLE IF NOT EXISTS email_verifications (
         token_hash TEXT PRIMARY KEY,
@@ -392,6 +400,11 @@ POSTGRES_SCHEMA = [
         key TEXT NOT NULL,
         at  TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits(key, at)",
+    """CREATE TABLE IF NOT EXISTS pending_logins (
+        token_hash TEXT PRIMARY KEY,
+        user_id    BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS email_verifications (
         token_hash TEXT PRIMARY KEY,
         user_id    BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -620,6 +633,8 @@ class UserStore:
             if row:
                 conn.execute("UPDATE users SET full_name = ?, password_hash = ? WHERE user_id = ?",
                              (name, hash_password(password), row["user_id"]))
+                # whoever registered it before stops waiting: only this browser signs in
+                conn.execute("DELETE FROM pending_logins WHERE user_id = ?", (row["user_id"],))
             else:
                 conn.execute(
                     "INSERT INTO users (email, student_id, full_name, password_hash, created_at, verified_at)"
@@ -670,6 +685,36 @@ class UserStore:
                          (_token_hash(token), user_id, now.isoformat(),
                           (now + timedelta(hours=VERIFY_HOURS)).isoformat()))
         return token
+
+    def start_waiting(self, user_id: int) -> str:
+        """A secret for the browser that registered (or signed in before confirming):
+        with it, that browser is let in once the address is confirmed anywhere."""
+        token = secrets.token_urlsafe(32)
+        now = _now()
+        with self._connect() as conn:
+            conn.execute("DELETE FROM pending_logins WHERE expires_at < ?", (now.isoformat(),))
+            conn.execute("INSERT INTO pending_logins (token_hash, user_id, created_at, expires_at)"
+                         " VALUES (?, ?, ?, ?)",
+                         (_token_hash(token), user_id, now.isoformat(),
+                          (now + timedelta(hours=VERIFY_HOURS)).isoformat()))
+        return token
+
+    def finish_waiting(self, token: str) -> dict | None | bool:
+        """The account, once its address is confirmed (the secret is spent); None
+        while it is not yet; False when the secret is unknown or expired."""
+        if not token:
+            return False
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT u.* FROM pending_logins p JOIN users u ON u.user_id = p.user_id"
+                " WHERE p.token_hash = ? AND p.expires_at > ?",
+                (_token_hash(token), _now().isoformat())).fetchone()
+            if not row:
+                return False
+            if not row["verified_at"]:
+                return None
+            conn.execute("DELETE FROM pending_logins WHERE token_hash = ?", (_token_hash(token),))
+        return self._public(row)
 
     def verify_email(self, token: str) -> dict:
         """Spend a confirmation link: the account opens."""
