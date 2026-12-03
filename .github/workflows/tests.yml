@@ -1,0 +1,61 @@
+# Every push and pull request runs the whole test suite twice: on SQLite (a
+# laptop) and on Postgres (the live site's database), and checks that every
+# interface text is in all three languages. A red mark on GitHub before the
+# deploy says something broke.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: tests
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install
+        run: pip install -r requirements-dev.txt
+
+      - name: Interface texts in every language
+        if: matrix.database == 'sqlite'
+        run: python tools/i18n.py --check
+
+      - name: Tests on SQLite
+        if: matrix.database == 'sqlite'
+        run: python -m pytest -q
+
+      - name: Tests on Postgres
+        if: matrix.database == 'postgres'
+        env:
+          CAMPUS_DATABASE_URL: postgresql://postgres:test@localhost:5432/tests
+        run: python -m pytest -q

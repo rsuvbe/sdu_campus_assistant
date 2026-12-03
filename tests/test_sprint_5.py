@@ -205,12 +205,23 @@ def test_us17_deleting_an_account_takes_its_timetable(counter):
 
 
 def test_us17_task_the_schedule_table_is_keyed_by_user():
-    conn = sqlite3.connect(users.path)
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(classes)")}
-    fks = conn.execute("PRAGMA foreign_key_list(classes)").fetchall()
-    conn.close()
+    if users.backend == "postgres":
+        with users._connect() as conn:
+            cols = {r["column_name"] for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'classes'")}
+            fks = [(r["ref"], r["col"]) for r in conn.execute(
+                "SELECT ccu.table_name AS ref, kcu.column_name AS col"
+                " FROM information_schema.table_constraints tc"
+                " JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name"
+                " JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name"
+                " WHERE tc.table_name = 'classes' AND tc.constraint_type = 'FOREIGN KEY'")]
+    else:
+        conn = sqlite3.connect(users.path)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(classes)")}
+        fks = [(f[2], f[3]) for f in conn.execute("PRAGMA foreign_key_list(classes)").fetchall()]
+        conn.close()
     assert {"user_id", "subject", "day_of_week", "start_time", "end_time", "room_number"} <= cols
-    assert [(f[2], f[3]) for f in fks] == [("users", "user_id")]
+    assert fks == [("users", "user_id")]
 
 
 def test_us17_task_the_form_has_a_room_picker_from_the_directory(me):

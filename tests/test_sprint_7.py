@@ -430,7 +430,7 @@ def test_us27_fail_a_submitted_report_is_kept_in_the_database(student):
     student.post("/api/reports", json={"kind": "room", "target": "D103", "comment": "Door is around the corner."})
     with users._connect() as conn:
         rows = conn.execute("SELECT kind, target_id, comment FROM location_reports").fetchall()
-    assert [tuple(r) for r in rows] == [("room", "D103", "Door is around the corner.")]
+    assert [(r["kind"], r["target_id"], r["comment"]) for r in rows] == [("room", "D103", "Door is around the corner.")]
 
 
 def test_us27_administrators_mark_reports_done_and_delete_them(student, admin):

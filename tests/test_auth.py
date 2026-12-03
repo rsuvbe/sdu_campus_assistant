@@ -288,7 +288,7 @@ def test_only_the_hash_of_a_reset_token_is_stored(anon, account, mailbox):
     anon.post("/api/auth/forgot", json={"email": account})
     token = _token(mailbox[-1][1])
     with users._connect() as conn:
-        stored = [r[0] for r in conn.execute("SELECT token_hash FROM password_resets")]
+        stored = [r["token_hash"] for r in conn.execute("SELECT token_hash FROM password_resets")]
     assert token not in stored and len(stored) == 1
 
 
