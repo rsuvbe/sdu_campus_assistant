@@ -507,6 +507,11 @@ a.btn-go { text-decoration: none; }
   #member .id-card { grid-area: id; position: sticky; top: 92px; }
   #member .tt-card { grid-area: week; grid-column: auto; }
   #member .pw-card { grid-area: password; }
+  /* an administrator's link has a row of its own, under the week (it is a .tt-card too) */
+  #member #admin-link { grid-area: admin; }
+  #member.profile-grid:has(#admin-link:not([hidden])) {
+    grid-template-areas: "id week" "id admin" "id password";
+  }
   .tt-card, .pw-card { padding: var(--s8); }
   .section-title { font-size: var(--t-28); letter-spacing: -0.03em; }
   .tt-glance { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
