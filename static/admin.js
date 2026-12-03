@@ -76,13 +76,17 @@ function renderReports(resolved) {
   }
   list.innerHTML = admin.reports.map((r) => `<li class="adm-row adm-report">
       <div class="adm-row-main">
-        <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span></p>
+        <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span>${
+          r.developer_at && !r.resolved_at ? ` <span class="adm-tag dev">${esc(t("With the developer"))}</span>` : ""}</p>
         <p class="adm-comment">${esc(r.comment)}</p>
         <p class="adm-meta">${esc(t("Sent {when} by {who}", { when: when(r.created_at), who: r.reported_by || t("a visitor") }))}${
+          r.developer_at ? ` · ${esc(t("handed to the developer {when} by {who}", { when: when(r.developer_at), who: r.developer_by || "—" }))}` : ""}${
           r.resolved_at ? ` · ${esc(t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" }))}` : ""}</p>
       </div>
       <div class="adm-row-actions">
         <button type="button" class="btn-line" data-fix="${esc(r.kind)}:${esc(r.target_id)}">${icon("edit")}${esc(t("Correct it"))}</button>
+        ${r.resolved_at ? "" : `<button type="button" class="btn-line" data-developer="${r.report_id}" data-to="${r.developer_at ? "0" : "1"}">${
+          r.developer_at ? esc(t("Take it back")) : `${icon("device")}${esc(t("To the developer"))}`}</button>`}
         <button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="${r.resolved_at ? "0" : "1"}">${
           r.resolved_at ? esc(t("Open again")) : `${icon("check")}${esc(t("Mark done"))}`}</button>
         <button type="button" class="btn-text" data-drop="${r.report_id}">${esc(t("Delete"))}</button>
@@ -95,6 +99,15 @@ async function resolveReport(button) {
   try {
     await call(`/api/admin/reports/${button.dataset.resolve}/resolve`, { method: "POST",
       body: JSON.stringify({ resolved: button.dataset.to === "1" }) });
+    await loadReports();
+  } catch (err) { pageError(err); button.disabled = false; }
+}
+
+async function developerReport(button) {
+  button.disabled = true;
+  try {
+    await call(`/api/admin/reports/${button.dataset.developer}/developer`, { method: "POST",
+      body: JSON.stringify({ developer: button.dataset.to === "1" }) });
     await loadReports();
   } catch (err) { pageError(err); button.disabled = false; }
 }
@@ -324,6 +337,7 @@ function setup() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.resolve) resolveReport(b);
+    else if (b.dataset.developer) developerReport(b);
     else if (b.dataset.drop) dropReport(b);
     else if (b.dataset.fix) fixReported(b.dataset.fix);
   });

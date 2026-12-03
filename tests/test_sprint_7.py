@@ -564,3 +564,40 @@ def test_us25_the_ramps_beside_the_corridor_steps_are_said_on_a_step_free_walk()
     # a walk that crosses no change of level is not told of one
     assert "ramp" not in " ".join(router.route(router.place("room", "D124"), router.place("room", "D128"),
                                                step_free=True)["steps"])
+
+
+def test_us27_a_report_the_form_cannot_fix_is_handed_to_the_developer(student, admin):
+    """A room on the wrong floor can't be fixed from /admin: the administrator
+    hands the report to the developer. It stays open, marked, until it is done,
+    and can be taken back."""
+    student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "One floor down."})
+    rid = admin.get("/api/admin/reports").json()["reports"][0]["report_id"]
+    assert users.reports(developer=True) == []
+    row = admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True}).json()
+    assert row["developer_at"] and row["developer_by"] == ADMIN and row["resolved_at"] is None
+    assert [r["report_id"] for r in admin.get("/api/admin/reports").json()["reports"]] == [rid]   # still open
+    assert [r["report_id"] for r in users.reports(developer=True)] == [rid]
+    # only an administrator may, and an unknown report is a 404
+    assert student.post(f"/api/admin/reports/{rid}/developer", json={"developer": True}).status_code == 403
+    assert admin.post("/api/admin/reports/999999/developer", json={"developer": True}).status_code == 404
+    # taken back, then done: no longer on the developer's list
+    assert admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": False}).json()["developer_at"] is None
+    admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True})
+    admin.post(f"/api/admin/reports/{rid}/resolve", json={"resolved": True})
+    assert users.reports(developer=True) == []
+    assert "data-developer" in ADMIN_JS and "To the developer" in ADMIN_JS
+
+
+def test_us27_an_older_reports_table_gains_the_developer_columns(tmp_path):
+    """A database made before the developer columns gets them on start-up."""
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE location_reports (report_id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,"
+                 " target_id TEXT NOT NULL, label TEXT NOT NULL, comment TEXT NOT NULL, user_id INTEGER,"
+                 " created_at TEXT NOT NULL, resolved_at TEXT, resolved_by INTEGER)")
+    conn.execute("INSERT INTO location_reports (kind, target_id, label, comment, created_at)"
+                 " VALUES ('room', 'F204', 'F204', 'old', '2026-12-01T10:00:00')")
+    conn.commit(); conn.close()
+    store = UserStore(path)
+    assert store.reports()[0]["developer_at"] is None
+    assert store.hand_to_developer(store.reports()[0]["report_id"], None)["developer_at"]

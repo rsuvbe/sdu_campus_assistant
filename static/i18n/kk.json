@@ -179,7 +179,6 @@
   "Where": "Қайда",
   "Where do you need to be?": "Қайда бару керек?",
   "Whole floor": "Бүкіл қабат",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз.",
   "You'll stay signed in here; anywhere else signed in with the old password is signed out.": "Мұнда аккаунтта қаласыз; ескі құпиясөзбен кірген басқа жерлерден шығасыз.",
   "You're looking around without an account. Sign in with your SDU address to have a profile, keep your timetable and change your password.": "Сіз аккаунтсыз қарап жүрсіз. Профиль, кесте және құпиясөзді өзгерту үшін SDU мекенжайымен кіріңіз.",
   "Your SDU Campus Assistant account: your details, your password, signing out, and the way to your timetable.": "SDU Кампус көмекшісіндегі аккаунтыңыз: деректер, құпиясөз, шығу және кестеге жол.",
@@ -216,7 +215,8 @@
   "sdu.edu.kz": "sdu.edu.kz",
   "see what's on": "не болып жатқанын біліңіз",
   "what it is used for; the search finds it by this": "не үшін қолданылады; іздеу оны осы арқылы табады",
-  "where it is; empty if it has no one room": "қай жерде; бір бөлмесі болмаса, бос қалдырыңыз"
+  "where it is; empty if it has no one room": "қай жерде; бір бөлмесі болмаса, бос қалдырыңыз",
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз. Форма түзете алмаса (аудитория басқа қабатта не басқа жерде), хабарламаны әзірлеушіге беріңіз: жоспар түзетілгенше ол ашық тұрады."
  },
  "script": {
   " · it couldn't be reached just now": " · қазір қолжетімсіз",
@@ -662,7 +662,11 @@
   "between Blocks H and I": "H және I блоктары арасында",
   "Ramp {where}": "Пандус: {where}",
   "past the Block E wing": "E блогының қанатынан кейін",
-  "past the Block F wing": "F блогының қанатынан кейін"
+  "past the Block F wing": "F блогының қанатынан кейін",
+  "With the developer": "Әзірлеушіде",
+  "handed to the developer {when} by {who}": "{when} әзірлеушіге берілді, {who}",
+  "Take it back": "Қайтару",
+  "To the developer": "Әзірлеушіге"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",

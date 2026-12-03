@@ -346,7 +346,9 @@ SQLITE_SCHEMA = """
         user_id     INTEGER REFERENCES users(user_id) ON DELETE SET NULL,   -- NULL: a visitor
         created_at  TEXT NOT NULL,
         resolved_at TEXT,
-        resolved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL
+        resolved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+        developer_at TEXT,              -- handed to the developer: the form can't fix it (a room's place)
+        developer_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL
     );
     CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at);
 """
@@ -426,6 +428,8 @@ POSTGRES_SCHEMA = [
         created_at  TEXT NOT NULL,
         resolved_at TEXT,
         resolved_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL)""",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS developer_at TEXT",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS developer_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL",
     "CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at)",
 ]
 
@@ -433,14 +437,19 @@ POSTGRES_SCHEMA = [
 HISTORY_KEEP = 10
 MAX_FAVOURITES = 30
 
+# columns location_reports gained after it first went live, for an SQLite file made before them
+REPORT_COLUMNS = {"developer_at": "TEXT", "developer_by": "INTEGER REFERENCES users(user_id) ON DELETE SET NULL"}
+
 # columns campus_events gained after it first went live, for an SQLite file made before them
 EVENT_COLUMNS = {"search_text": "TEXT NOT NULL DEFAULT ''", "source": "TEXT", "source_id": "TEXT",
                  "organizer": "TEXT", "synced_at": "TEXT", "corrected": "INTEGER NOT NULL DEFAULT 0", "image": "TEXT"}
 
 
 REPORT_SELECT = ("SELECT r.report_id, r.kind, r.target_id, r.label, r.comment, r.created_at, r.resolved_at,"
-                 " u.email AS reported_by, v.email AS resolved_by FROM location_reports r"
-                 " LEFT JOIN users u ON u.user_id = r.user_id LEFT JOIN users v ON v.user_id = r.resolved_by")
+                 " r.developer_at, u.email AS reported_by, v.email AS resolved_by, w.email AS developer_by"
+                 " FROM location_reports r"
+                 " LEFT JOIN users u ON u.user_id = r.user_id LEFT JOIN users v ON v.user_id = r.resolved_by"
+                 " LEFT JOIN users w ON w.user_id = r.developer_by")
 
 CLASS_FIELDS = ('class_id, subject, day_of_week AS day, start_time AS start, '
                 'end_time AS "end", room_number AS room')
@@ -488,6 +497,11 @@ class UserStore:
                 for column, kind in EVENT_COLUMNS.items():
                     if column not in existing:
                         conn.execute(f"ALTER TABLE campus_events ADD COLUMN {column} {kind}")
+            existing = {r["name"] for r in conn.execute("PRAGMA table_info(location_reports)")}
+            if existing:
+                for column, kind in REPORT_COLUMNS.items():
+                    if column not in existing:
+                        conn.execute(f"ALTER TABLE location_reports ADD COLUMN {column} {kind}")
             conn.executescript(SQLITE_SCHEMA)
             self._fill_search_text(conn)
 
@@ -956,10 +970,12 @@ class UserStore:
             row = conn.execute(REPORT_SELECT + " WHERE r.report_id = ?", (report_id,)).fetchone()
         return dict(row) if row else None
 
-    def reports(self, resolved: bool = False) -> list[dict]:
-        """Open reports oldest first (the queue to work through); resolved ones newest first."""
-        where = "r.resolved_at IS NOT NULL ORDER BY r.resolved_at DESC" if resolved \
-            else "r.resolved_at IS NULL ORDER BY r.created_at"
+    def reports(self, resolved: bool = False, developer: bool = False) -> list[dict]:
+        """Open reports oldest first (the queue to work through); resolved ones newest first.
+        `developer`: only the open ones handed to the developer."""
+        where = ("r.resolved_at IS NULL AND r.developer_at IS NOT NULL ORDER BY r.developer_at" if developer else
+                 "r.resolved_at IS NOT NULL ORDER BY r.resolved_at DESC" if resolved
+                 else "r.resolved_at IS NULL ORDER BY r.created_at")
         with self._connect() as conn:
             rows = conn.execute(f"{REPORT_SELECT} WHERE {where} LIMIT 200").fetchall()
         return [dict(r) for r in rows]
@@ -969,6 +985,16 @@ class UserStore:
             row = conn.execute("UPDATE location_reports SET resolved_at = ?, resolved_by = ?"
                                " WHERE report_id = ? RETURNING report_id",
                                (_now().isoformat() if resolved else None, user_id if resolved else None,
+                                report_id)).fetchone()
+        return self.report(report_id) if row else None
+
+    def hand_to_developer(self, report_id: int, user_id: int, handed: bool = True) -> dict | None:
+        """A report the administrators' form can't settle (a room on another floor, in
+        another place): it stays open, marked for the developer, until it is done."""
+        with self._connect() as conn:
+            row = conn.execute("UPDATE location_reports SET developer_at = ?, developer_by = ?"
+                               " WHERE report_id = ? RETURNING report_id",
+                               (_now().isoformat() if handed else None, user_id if handed else None,
                                 report_id)).fetchone()
         return self.report(report_id) if row else None
 

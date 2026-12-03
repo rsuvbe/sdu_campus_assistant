@@ -708,6 +708,17 @@ def admin_resolve_report(report_id: int, resolved: bool = Body(True, embed=True)
     return row
 
 
+@app.post("/api/admin/reports/{report_id}/developer", tags=["administration"])
+def admin_report_to_developer(report_id: int, developer: bool = Body(True, embed=True),
+                              user: dict = Depends(require_admin)):
+    """A report the form can't fix (where a room is), handed to the developer;
+    `developer: false` takes it back."""
+    row = users.hand_to_developer(report_id, user["user_id"], developer)
+    if not row:
+        raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    return row
+
+
 @app.delete("/api/admin/reports/{report_id}", tags=["administration"])
 def admin_delete_report(report_id: int, user: dict = Depends(require_admin)):
     if not users.delete_report(report_id):

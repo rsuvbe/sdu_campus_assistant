@@ -179,7 +179,6 @@
   "Where": "Где",
   "Where do you need to be?": "Куда вам нужно?",
   "Whole floor": "Весь этаж",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис, затем отметьте сообщение как обработанное.",
   "You'll stay signed in here; anywhere else signed in with the old password is signed out.": "Здесь вы останетесь в аккаунте; везде, где вошли со старым паролем, произойдёт выход.",
   "You're looking around without an account. Sign in with your SDU address to have a profile, keep your timetable and change your password.": "Вы просматриваете без аккаунта. Войдите с адресом SDU, чтобы иметь профиль, хранить расписание и менять пароль.",
   "Your SDU Campus Assistant account: your details, your password, signing out, and the way to your timetable.": "Ваш аккаунт кампус-ассистента SDU: данные, пароль, выход и путь к расписанию.",
@@ -216,7 +215,8 @@
   "sdu.edu.kz": "sdu.edu.kz",
   "see what's on": "узнайте, что происходит",
   "what it is used for; the search finds it by this": "для чего она; поиск находит её по этому",
-  "where it is; empty if it has no one room": "где он находится; пусто, если у него нет одной аудитории"
+  "where it is; empty if it has no one room": "где он находится; пусто, если у него нет одной аудитории",
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу обработанной. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: она останется открытой, пока не исправят план."
  },
  "script": {
   " · it couldn't be reached just now": " · сейчас недоступен",
@@ -702,7 +702,11 @@
   "between Blocks H and I": "между блоками H и I",
   "Ramp {where}": "Пандус {where}",
   "past the Block E wing": "за крылом блока E",
-  "past the Block F wing": "за крылом блока F"
+  "past the Block F wing": "за крылом блока F",
+  "With the developer": "У разработчика",
+  "handed to the developer {when} by {who}": "передано разработчику {when}, {who}",
+  "Take it back": "Вернуть",
+  "To the developer": "Разработчику"
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",
