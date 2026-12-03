@@ -97,10 +97,16 @@ def translate_html(source: str, lang: str) -> str:
         parser.close()
         source = "".join(parser.out)
     source = re.sub(r"<html\b[^>]*>", f'<html lang="{lang}">', source, count=1)
+    script = f"<script>{strings_script(lang)}</script>"
+    return source.replace("<head>", "<head>\n" + script, 1)
+
+
+def strings_script(lang: str) -> str:
+    """The script every page carries with the texts its scripts write, in one
+    language. The Content-Security-Policy lets exactly these run (app/main.py)."""
     payload = json.dumps({"lang": lang, "strings": i18n.script_strings(lang)}, ensure_ascii=False,
                          separators=(",", ":")).replace("</", "<\\/")
-    script = f"<script>window.SDU_I18N={payload}</script>"
-    return source.replace("<head>", "<head>\n" + script, 1)
+    return f"window.SDU_I18N={payload}"
 
 
 @functools.lru_cache(maxsize=64)

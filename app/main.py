@@ -9,6 +9,7 @@ Everything except the sign-in page, the static files and /api/health needs a
 signed-in SDU account; see app/auth.py for the rules.
 """
 import functools
+import base64
 import hashlib
 import os
 import re
@@ -40,7 +41,7 @@ from .floorplan import CampusMap
 from .routing import Router
 from .mailer import mail_configured, send_reset_link, send_verify_link
 from .news import FEEDS, PAGES, NewsFeed, fetch_feed, fetch_picture
-from .pages import render as render_page
+from .pages import render as render_page, strings_script
 from .sdulife import SduLifeSync, fetch_poster
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -93,16 +94,48 @@ TIMED = {"/api/search", "/api/route"}
 timing_log = logging.getLogger("campus.timing")
 
 
+def inline_script_hashes() -> list[str]:
+    """The SHA-256 of each small script written into a page's <head> (the visit
+    check, the theme): the policy lets exactly these run, and no other inline
+    script, so an injected <script> does nothing. Read from the pages at start-up,
+    so changing one of them needs nothing else."""
+    bodies = [strings_script(lang) for lang in i18n.LANGS]     # the texts each page carries
+    for page in STATIC_DIR.glob("*.html"):
+        bodies += re.findall(r"<script>(.*?)</script>", page.read_text(encoding="utf-8"), re.S)
+    return sorted({"'sha256-" + base64.b64encode(hashlib.sha256(b.encode()).digest()).decode() + "'"
+                   for b in bodies})
+
+
+# The text reader that fills a poster's or a timetable's fields (events.js,
+# schedule.js) loads tesseract.js from jsdelivr, compiles its WebAssembly, runs
+# it in a worker made from a blob and fetches the English data from tessdata.
+TESSERACT_ORIGINS = "https://cdn.jsdelivr.net"
+TESSDATA_ORIGIN = "https://tessdata.projectnaptha.com"
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    f"script-src 'self' {' '.join(inline_script_hashes())} {TESSERACT_ORIGINS} 'wasm-unsafe-eval'",
+    # style attributes are written by the scripts (a bar's width, a lane's place)
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    # data: is the reader's engine unpacking what it carries inside itself
+    f"connect-src 'self' data: {TESSERACT_ORIGINS} {TESSDATA_ORIGIN}",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'self'",
+])
+
 # Sent with every answer. The site is never shown inside another site's frame
-# (no clicking the administrators' buttons through a disguise), a file is only
-# what its type says, and an address leaving the site carries no path. A full
-# Content-Security-Policy is left out: the pages run small inline scripts and
-# the poster reader loads its engine from cdn.jsdelivr.net, so it needs its own
-# careful pass; what is set here can't break a page.
+# (no clicking the administrators' buttons through a disguise), only its own
+# scripts run (CONTENT_SECURITY_POLICY), a file is only what its type says, and
+# an address leaving the site carries no path.
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }

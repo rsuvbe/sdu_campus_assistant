@@ -8,6 +8,7 @@ Security checks found missing after Sprint 7 (2026-12-03), one test per finding:
      script could fill the administrators' report list or someone's inbox.
   3. No security headers: the administrators' page could be framed by another site.
 """
+import re
 import sqlite3
 
 import pytest
@@ -319,3 +320,40 @@ def student_with_things():
     c.get("/api/search", params={"q": "F204"})
     c.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "Left behind."})
     return c, user
+
+
+# ------------------------------------------------------------------ 5. only the site's own scripts run
+def test_every_inline_script_of_every_page_in_every_language_is_allowed_and_no_other():
+    """The policy names each inline script by its hash. If a page's script or the
+    translations change, the hash is read again at start-up; this checks nothing
+    slipped through: every <script> without src on every page, in every language,
+    is one the policy allows, and an injected one would not be."""
+    import base64, hashlib, re
+    from app.i18n import LANGS
+    policy = main.CONTENT_SECURITY_POLICY
+    script_src = next(d for d in policy.split("; ") if d.startswith("script-src "))
+    assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
+    c = TestClient(app)
+    c.post("/api/auth/guest")
+    for lang in LANGS:
+        c.cookies.set("sdu-lang", lang)
+        for path in ["/login", "/", "/events", "/schedule", "/profile", "/no-such-page"]:
+            html = c.get(path).text
+            for body in re.findall(r"<script>(.*?)</script>", html, re.S):
+                digest = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
+                assert digest in script_src, (lang, path, body[:60])
+    injected = "'sha256-" + base64.b64encode(hashlib.sha256(b"alert(1)").digest()).decode() + "'"
+    assert injected not in script_src
+
+
+def test_the_fonts_are_the_sites_own_and_nothing_loads_from_google():
+    import pathlib
+    static = pathlib.Path(main.STATIC_DIR)
+    for page in static.glob("*.html"):
+        assert "fonts.googleapis" not in page.read_text() and "fonts.gstatic" not in page.read_text(), page.name
+    css = (static / "fonts" / "onest.css").read_text()
+    for name in set(re.findall(r"/static/fonts/(onest-[a-z-]+\.woff2)", css)):
+        assert (static / "fonts" / name).read_bytes()[:4] == b"wOF2", name
+    assert "cyrillic-ext" in css                                      # the Kazakh letters
+    policy = main.CONTENT_SECURITY_POLICY
+    assert "font-src 'self'" in policy and "googleapis" not in policy
