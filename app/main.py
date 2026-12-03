@@ -723,15 +723,21 @@ def add_report(request: Request, form: ReportForm, user: dict = Depends(current_
         raise HTTPException(status_code=400, detail={"field": field, "message": problems[field],
                                                      "problems": problems})
     kind, target_id, label = found
+    account = user["role"] != ROLE_VISITOR
+    # an account can follow its reports on the profile (and the dot tells it of an answer)
+    follow = {"follow": "/profile", "follow_label": i18n.t("Follow it on your profile")} if account else {}
+    if account and users.open_report_like(kind, target_id, comment, user["user_id"]):
+        return JSONResponse({"ok": True, "duplicate": True, **follow, "message": i18n.t(
+            "You have already sent this report. The administrators have it.")}, status_code=200)
     # a visitor's session costs nothing to renew, so a network counts as well as an account
     hits = [("report:ip", client_ip(request))]
-    if user["role"] != ROLE_VISITOR:
+    if account:
         hits.append(("report:user", str(user["user_id"])))
     check_limits(*hits)
     record_hits(*hits)
-    users.add_report(kind, target_id, label, comment,
-                     None if user["role"] == ROLE_VISITOR else user["user_id"])
-    return {"ok": True, "message": i18n.t("Thank you. The administrators will check it and put the plan right.")}
+    users.add_report(kind, target_id, label, comment, user["user_id"] if account else None)
+    return {"ok": True, **follow,
+            "message": i18n.t("Thank you. The administrators will check it and put the plan right.")}
 
 
 @app.get("/api/reports/mine", tags=["reports"])

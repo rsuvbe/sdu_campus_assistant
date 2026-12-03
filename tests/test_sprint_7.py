@@ -413,6 +413,27 @@ def test_us27_a_service_and_a_visitor_can_report_too(admin):
     assert row["label"] == "Library" and row["reported_by"] is None
 
 
+def test_us27_the_same_report_sent_twice_is_kept_once(student, admin):
+    body = {"kind": "room", "target": "F204", "comment": "It is on the third floor, not the second."}
+    first = student.post("/api/reports", json=body)
+    again = student.post("/api/reports", json={**body, "comment": "  It is on the third floor,  not the second. "})
+    assert first.status_code == 201 and again.status_code == 200
+    assert again.json()["duplicate"] and "already sent" in again.json()["message"]
+    assert len(admin.get("/api/admin/reports").json()["reports"]) == 1
+    # something new to say, or another place, is a report of its own
+    assert student.post("/api/reports", json={**body, "comment": "Actually the room is in Block G."}).status_code == 201
+    assert student.post("/api/reports", json={**body, "target": "F205"}).status_code == 201
+    assert len(admin.get("/api/admin/reports").json()["reports"]) == 3
+
+
+def test_us27_an_account_is_told_where_to_follow_its_report(student):
+    sent = student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "Wrong floor."}).json()
+    assert sent["follow"] == "/profile" and sent["follow_label"]
+    # a visitor's report is kept against nobody, so there is nothing to follow
+    guest = visitor().post("/api/reports", json={"kind": "room", "target": "F204", "comment": "Wrong floor."}).json()
+    assert "follow" not in guest
+
+
 def test_us27_fail_an_empty_report_is_refused_and_nothing_stored(student, admin):
     for body, field in [({"kind": "room", "target": "F204", "comment": "   "}, "comment"),
                         ({"kind": "room", "target": "", "comment": ""}, "target"),

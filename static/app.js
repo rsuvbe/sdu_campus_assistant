@@ -625,7 +625,8 @@ function openReport(card, d, button) {
         const said = data.detail;
         throw Object.assign(new Error(typeof said === "string" ? said : said?.message || `${res.status}`), { said: Boolean(said) });
       }
-      box.innerHTML = `<p class="report-done" role="status">${icon("check")}<span>${esc(data.message)}</span></p>`;
+      box.innerHTML = `<p class="report-done" role="status">${icon("check")}<span>${esc(data.message)}${
+        data.follow ? ` <a href="${esc(data.follow)}">${esc(data.follow_label)}</a>` : ""}</span></p>`;
       button.remove();
     } catch (err) {
       msg.textContent = err.said ? err.message : t("Couldn't send the report ({error}). Try again.", { error: err.message });

@@ -1237,6 +1237,8 @@
   "Too many attempts. Wait {n} minutes and try again.": "Әрекет тым көп. {n} минут күтіп, қайталап көріңіз.",
   "This page stopped waiting. Sign in once your address is confirmed.": "Бұл бет күтуді тоқтатты. Мекенжайды растағаннан кейін кіріңіз.",
   "Your account is deleted.": "Аккаунтыңыз жойылды.",
-  "That isn't your password. Nothing was deleted.": "Бұл сіздің құпиясөзіңіз емес. Ештеңе жойылмады."
+  "That isn't your password. Nothing was deleted.": "Бұл сіздің құпиясөзіңіз емес. Ештеңе жойылмады.",
+  "Follow it on your profile": "Оны профильде қадағалай аласыз",
+  "You have already sent this report. The administrators have it.": "Бұл хабарламаны сіз жіберіп қойғансыз. Ол әкімшілерде."
  }
 }

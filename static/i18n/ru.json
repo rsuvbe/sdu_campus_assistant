@@ -1329,6 +1329,8 @@
   "Too many attempts. Wait {n} minutes and try again.": "Слишком много попыток. Подождите {n} минут и попробуйте снова.",
   "This page stopped waiting. Sign in once your address is confirmed.": "Эта страница перестала ждать. Войдите, когда подтвердите адрес.",
   "Your account is deleted.": "Ваш аккаунт удалён.",
-  "That isn't your password. Nothing was deleted.": "Это не ваш пароль. Ничего не удалено."
+  "That isn't your password. Nothing was deleted.": "Это не ваш пароль. Ничего не удалено.",
+  "Follow it on your profile": "Следить за ней можно в профиле",
+  "You have already sent this report. The administrators have it.": "Вы уже отправили эту жалобу. Она у администраторов."
  }
 }

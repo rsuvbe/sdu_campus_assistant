@@ -1187,6 +1187,16 @@ class UserStore:
                 (kind, target_id, label, comment, user_id, _now().isoformat())).fetchone()
         return self.report(row["report_id"])
 
+    def open_report_like(self, kind: str, target_id: str, comment: str, user_id: int) -> dict | None:
+        """The account's own report on the same place, saying the same, still open:
+        a second press of Send, or the same report sent again, adds nothing."""
+        with self._connect() as conn:
+            row = conn.execute(
+                REPORT_SELECT + " WHERE r.resolved_at IS NULL AND r.user_id = ? AND r.kind = ?"
+                " AND r.target_id = ? AND r.comment = ? ORDER BY r.report_id LIMIT 1",
+                (user_id, kind, target_id, comment)).fetchone()
+        return dict(row) if row else None
+
     def report(self, report_id: int) -> dict | None:
         with self._connect() as conn:
             row = conn.execute(REPORT_SELECT + " WHERE r.report_id = ?", (report_id,)).fetchone()

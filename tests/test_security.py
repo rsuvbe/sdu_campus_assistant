@@ -205,7 +205,9 @@ def test_reports_cannot_flood_the_administrators(limits, monkeypatch):
     monkeypatch.setitem(main.LIMITS, "report:ip", (3, 3600))
     c = _account("240109995@sdu.edu.kz")
     body = {"kind": "room", "target": "F204", "comment": "Wrong floor."}
-    assert [c.post("/api/reports", json=body).status_code for _ in range(3)] == [201, 201, 429]
+    # (each says something new: the same report again is not stored at all)
+    assert [c.post("/api/reports", json={**body, "comment": f"Wrong floor ({i})."}).status_code
+            for i in range(3)] == [201, 201, 429]
     # visitors share their network's allowance, however many sessions they open
     v = TestClient(app, headers={"x-vercel-forwarded-for": "10.0.0.6"})
     v.post("/api/auth/guest")
