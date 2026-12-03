@@ -98,7 +98,10 @@ const REPORT_STATUS = {
   sent: () => t("Sent, not looked at yet"),
   developer: () => t("With the developer: the plan itself needs changing"),
   done: () => t("Done"),
+  fixed: () => t("Fixed: the plan is put right"),
+  rejected: () => t("Rejected: nothing needed changing"),
 };
+const CLOSED = new Set(["done", "fixed", "rejected"]);
 
 async function loadReports() {
   let reports;
@@ -145,7 +148,7 @@ async function loadReports() {
     li.append(meta);
     return li;
   }));
-  const open = reports.filter((r) => r.status !== "done").length;
+  const open = reports.filter((r) => !CLOSED.has(r.status)).length;
   $("#mr-count").textContent = open ? tn(open, "{n} still open", "{n} still open") : t("All done");
   $("#my-reports").hidden = false;
   if (reports.some((r) => r.unread)) fetch("/api/reports/mine/seen", { method: "POST" }).catch(() => {});

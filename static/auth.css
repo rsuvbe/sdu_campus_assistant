@@ -634,6 +634,11 @@ a.btn-go { text-decoration: none; }
 .adm-tag { padding: 1px 8px; border-radius: 999px; background: var(--stock-2); box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--t-12); font-weight: 600; color: var(--ink-2); }
 .adm-tag.edited { background: var(--dest-soft); box-shadow: none; color: var(--dest); }
 .adm-tag.dev { background: color-mix(in srgb, var(--peach, #E89A64) 22%, transparent); box-shadow: none; color: var(--ink); }
+.adm-tag.fixed { background: var(--exit-soft); box-shadow: none; color: var(--ink); }
+.adm-tag.rejected { background: var(--alarm-soft); box-shadow: none; color: var(--ink); }
+.adm-note { flex-basis: 100%; margin: var(--s2) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--exit-soft); font-size: var(--t-14); }
+.adm-note.warn { background: var(--alarm-soft); }
+.adm-report.adm-focus { box-shadow: 0 0 0 3px var(--focus); }
 .adm-row-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .adm-row-actions button { min-height: 44px; }
 .adm-row-actions .i { width: 16px; height: 16px; }
@@ -678,6 +683,8 @@ a.btn-go { text-decoration: none; }
 .mr-status { padding: 1px 8px; border-radius: 999px; font-size: var(--t-12); font-weight: 600; background: var(--stock-2); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
 .mr-status.developer { background: color-mix(in srgb, var(--peach, #E89A64) 22%, transparent); box-shadow: none; color: var(--ink); }
 .mr-status.done { background: var(--exit-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--exit) 45%, transparent); color: var(--ink); }
+.mr-status.fixed { background: var(--exit-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--exit) 45%, transparent); color: var(--ink); }
+.mr-status.rejected { background: var(--stock-2); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
 .mr-new { font-size: var(--t-12); font-weight: 700; color: var(--peach, #E89A64); }
 .mr-comment, .mr-reply { margin: 0; font-size: var(--t-14); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .mr-reply .field-label { margin-right: 4px; }

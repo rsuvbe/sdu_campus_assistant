@@ -75,54 +75,77 @@ function renderReports(resolved) {
     list.innerHTML = `<li class="adm-empty">${esc(resolved ? t("No report has been marked done yet.") : t("No open reports. Nobody has reported a wrong location."))}</li>`;
     return;
   }
-  list.innerHTML = admin.reports.map((r) => `<li class="adm-row adm-report">
+  list.innerHTML = admin.reports.map((r) => `<li class="adm-row adm-report" id="report-${r.report_id}">
       <div class="adm-row-main">
         <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span>${
-          r.developer_at && !r.resolved_at ? ` <span class="adm-tag dev">${esc(t("With the developer"))}</span>` : ""}</p>
+          r.developer_at && !r.resolved_at ? ` <span class="adm-tag dev">${esc(t("With the developer"))}</span>` : ""}${
+          r.resolved_at && r.outcome ? ` <span class="adm-tag ${r.outcome}">${esc(OUTCOME[r.outcome]())}</span>` : ""}</p>
         <p class="adm-comment">${esc(r.comment)}</p>${
           r.reply ? `<p class="adm-reply"><span class="field-label">${esc(t("Your answer"))}</span> ${esc(r.reply)}</p>` : ""}
         <p class="adm-meta">${esc(t("Sent {when} by {who}", { when: when(r.created_at), who: r.reported_by || t("a visitor") }))}${
           r.developer_at ? ` · ${esc(t("handed to the developer {when} by {who}", { when: when(r.developer_at), who: r.developer_by || "—" }))}` : ""}${
-          r.resolved_at ? ` · ${esc(t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" }))}` : ""}</p>
+          r.resolved_at ? ` · ${esc((r.outcome === "rejected" ? t("rejected {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" })
+                                                               : t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" })))}` : ""}</p>
       </div>
       <div class="adm-row-actions">
         <button type="button" class="btn-line" data-fix="${esc(r.kind)}:${esc(r.target_id)}">${icon("edit")}${esc(t("Correct it"))}</button>
         ${r.resolved_at ? "" : `<button type="button" class="btn-line" data-developer="${r.report_id}" data-to="${r.developer_at ? "0" : "1"}">${
           r.developer_at ? esc(t("Take it back")) : `${icon("device")}${esc(t("To the developer"))}`}</button>`}
-        <button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="${r.resolved_at ? "0" : "1"}">${
-          r.resolved_at ? esc(t("Open again")) : `${icon("check")}${esc(t("Mark done"))}`}</button>
+        ${r.resolved_at
+          ? `<button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="0">${esc(t("Open again"))}</button>`
+          : `<button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="1" data-outcome="fixed">${icon("check")}${esc(t("Fixed"))}</button>
+        <button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="1" data-outcome="rejected">${icon("x")}${esc(t("Reject"))}</button>`}
         <button type="button" class="btn-text" data-drop="${r.report_id}">${esc(t("Delete"))}</button>
       </div>
     </li>`).join("");
 }
 
-// "Mark done" first asks what was done: the person who reported it sees the answer
-// on their profile. Leaving it empty is allowed (a plain "done").
+const OUTCOME = { fixed: () => t("Fixed"), rejected: () => t("Rejected") };
+
+// "Fixed" and "Reject" first ask for a word back: the person who reported it sees
+// it on their profile. A fix may go without one; a refusal must say why.
 function askReply(button) {
   const row = button.closest(".adm-report");
-  if (row.querySelector(".adm-done")) { row.querySelector(".adm-done textarea").focus(); return; }
+  row.querySelector(".adm-done")?.remove();
   const id = button.dataset.resolve;
+  const rejected = button.dataset.outcome === "rejected";
   const form = document.createElement("form");
-  form.className = "adm-done";
-  form.innerHTML = `<label class="field-label" for="reply-${id}">${esc(t("Answer to whoever reported it (they see it on their profile)"))}</label>
-    <textarea id="reply-${id}" rows="2" maxlength="1000" placeholder="${esc(t("For example: corrected, F204 is now on floor 2"))}"></textarea>
+  form.className = `adm-done${rejected ? " rejected" : ""}`;
+  form.noValidate = true;
+  form.innerHTML = `<label class="field-label" for="reply-${id}">${esc(rejected
+      ? t("Why nothing needs changing (whoever reported it sees this on their profile)")
+      : t("Answer to whoever reported it (they see it on their profile)"))}</label>
+    <textarea id="reply-${id}" rows="2" maxlength="1000"${rejected ? " required" : ""} placeholder="${esc(rejected
+      ? t("For example: we checked, F204 really is on floor 2, by the stairs")
+      : t("For example: corrected, F204 is now on floor 2"))}"></textarea>
+    <p class="form-error" role="alert" hidden></p>
     <div class="adm-done-row">
-      <button type="submit" class="btn-go">${icon("check")}${esc(t("Mark done"))}</button>
+      <button type="submit" class="btn-go">${rejected ? `${icon("x")}${esc(t("Reject"))}` : `${icon("check")}${esc(t("Fixed"))}`}</button>
       <button type="button" class="btn-line" data-done-cancel>${esc(t("Cancel"))}</button>
     </div>`;
   row.append(form);
+  const area = form.querySelector("textarea");
+  const msg = form.querySelector(".form-error");
   form.querySelector("[data-done-cancel]").addEventListener("click", () => { form.remove(); button.focus(); });
+  area.addEventListener("input", () => { msg.hidden = true; area.removeAttribute("aria-invalid"); });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (rejected && !area.value.trim()) {
+      msg.textContent = t("Say why: whoever reported it sees the answer.");
+      msg.hidden = false;
+      area.setAttribute("aria-invalid", "true");
+      area.focus();
+      return;
+    }
     const submit = form.querySelector("[type=submit]");
     submit.disabled = true;
     try {
       await call(`/api/admin/reports/${id}/resolve`, { method: "POST",
-        body: JSON.stringify({ resolved: true, reply: form.querySelector("textarea").value }) });
+        body: JSON.stringify({ resolved: true, outcome: rejected ? "rejected" : "fixed", reply: area.value }) });
       await loadReports();
-    } catch (err) { pageError(err); submit.disabled = false; }
+    } catch (err) { msg.textContent = err.message; msg.hidden = false; submit.disabled = false; }
   });
-  form.querySelector("textarea").focus();
+  area.focus();
 }
 
 async function resolveReport(button) {
@@ -137,10 +160,20 @@ async function resolveReport(button) {
 
 async function developerReport(button) {
   button.disabled = true;
+  const id = button.dataset.developer;
   try {
-    await call(`/api/admin/reports/${button.dataset.developer}/developer`, { method: "POST",
+    const row = await call(`/api/admin/reports/${id}/developer`, { method: "POST",
       body: JSON.stringify({ developer: button.dataset.to === "1" }) });
     await loadReports();
+    if (button.dataset.to === "1") {
+      // say whether the developer was written to, under the report
+      const note = document.createElement("p");
+      note.className = `adm-note${row.mailed ? "" : " warn"}`;
+      note.setAttribute("role", "status");
+      note.textContent = row.mailed ? t("The developer has been emailed.")
+        : t("Nobody was emailed: no developer address is set (CAMPUS_DEVELOPERS). Tell the developer yourself.");
+      $(`#report-${id}`)?.append(note);
+    }
   } catch (err) { pageError(err); button.disabled = false; }
 }
 
@@ -169,7 +202,8 @@ async function fixReported(spec) {
 const ACTIONS = {
   "room.edit": () => t("corrected the room"), "room.undo": () => t("put the room back as it was"),
   "service.edit": () => t("corrected the service"), "service.undo": () => t("put the service back as it was"),
-  "report.done": () => t("marked the report done"), "report.reopen": () => t("opened the report again"),
+  "report.done": () => t("marked the report fixed"), "report.rejected": () => t("rejected the report"),
+  "report.reopen": () => t("opened the report again"),
   "report.developer": () => t("handed the report to the developer"), "report.back": () => t("took the report back"),
   "report.delete": () => t("deleted the report"),
   "event.add": () => t("added the event"), "event.edit": () => t("changed the event"),
@@ -426,7 +460,14 @@ function setup() {
 
   const start = location.hash.slice(1);
   showTab(["reports", "rooms", "services", "log"].includes(start) ? start : "reports");
-  loadReports();
+  // the developer's email links to its report: #report-12
+  const wanted = /^report-(\d+)$/.exec(start);
+  loadReports().then(() => {
+    const row = wanted && $(`#report-${wanted[1]}`);
+    if (!row) return;
+    row.classList.add("adm-focus");
+    row.scrollIntoView({ block: "center" });
+  });
   loadRooms();
   loadServices();
 }

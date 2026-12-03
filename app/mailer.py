@@ -94,6 +94,36 @@ def send_verify_link(email: str, link: str, hours: int) -> bool:
     return _send(email, VERIFY_SUBJECT, text, html, "address confirmation", link)
 
 
+def _developer_texts(report: dict, link: str) -> tuple[str, str, str]:
+    what = "service" if report["kind"] == "service" else "room"
+    subject = f"Report #{report['report_id']}: {report['label']} ({what}) needs the plan changed"
+    handed = report.get("developer_by") or "an administrator"
+    text = (
+        f"{handed} handed you a wrong-location report the administrators' form can't fix.\n\n"
+        f"About: {report['label']} ({what} {report['target_id']})\n"
+        f"The reporter wrote: {report['comment']}\n\n"
+        "Fix the place in data/campus.sql, rebuild with tools/build_db.py and deploy; "
+        "then mark the report fixed on the administrators' page:\n\n"
+        f"{link}\n"
+    )
+    html = (
+        f"<p>{escape(handed)} handed you a wrong-location report the administrators' form can't fix.</p>"
+        f"<p><b>{escape(report['label'])}</b> ({what} {escape(report['target_id'])})<br>"
+        f"The reporter wrote: <i>{escape(report['comment'])}</i></p>"
+        "<p>Fix the place in <code>data/campus.sql</code>, rebuild with <code>tools/build_db.py</code> "
+        "and deploy; then mark the report fixed on "
+        f'<a href="{escape(link)}">the administrators\' page</a>.</p>'
+    )
+    return subject, text, html
+
+
+def send_developer_note(email: str, report: dict, link: str) -> bool:
+    """Tell a developer that a report was handed to them (US27). The report itself
+    stays in the database; this only says there is one."""
+    subject, text, html = _developer_texts(report, link)
+    return _send(email, subject, text, html, "report for the developer", link)
+
+
 def _send(email: str, subject: str, text: str, html: str, what: str, link: str) -> bool:
     if os.environ.get("CAMPUS_BREVO_API_KEY"):
         return _send_brevo(email, subject, text, html, what)

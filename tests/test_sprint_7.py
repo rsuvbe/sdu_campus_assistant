@@ -644,7 +644,7 @@ def test_us27_the_reporter_sees_where_their_report_stands_and_the_answer(student
     res = admin.post(f"/api/admin/reports/{rid}/resolve", json={"resolved": True, "reply": "  Moved F204 to floor 2. "})
     assert res.json()["reply"] == "Moved F204 to floor 2."
     row = student.get("/api/reports/mine").json()["reports"][0]
-    assert (row["status"], row["reply"], row["unread"]) == ("done", "Moved F204 to floor 2.", True)
+    assert (row["status"], row["reply"], row["unread"]) == ("fixed", "Moved F204 to floor 2.", True)
     assert student.get("/api/auth/me").json()["user"]["reports_unread"] == 1
     # the reporter sees no administrator's address, only what they need
     assert not {"reported_by", "resolved_by", "developer_by"} & set(row)
@@ -655,6 +655,85 @@ def test_us27_the_reporter_sees_where_their_report_stands_and_the_answer(student
     assert someone(77).get("/api/reports/mine").json()["reports"] == []
     assert visitor().get("/api/reports/mine").status_code in (401, 403)
     assert visitor().get("/api/auth/me").json()["user"]["reports_unread"] == 0
+
+
+def test_us27_a_report_is_closed_as_fixed_or_rejected_and_a_refusal_says_why(student, admin):
+    """The reporter must be able to tell "we put it right" from "nothing was wrong":
+    the administrator closes a report as fixed or rejected, and a rejection
+    needs a reason, which the reporter sees."""
+    for comment in ("One floor down.", "It is in Block G."):
+        student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": comment})
+    fixed, rejected = [r["report_id"] for r in admin.get("/api/admin/reports").json()["reports"]]
+
+    res = admin.post(f"/api/admin/reports/{rejected}/resolve", json={"resolved": True, "outcome": "rejected", "reply": "  "})
+    assert res.status_code == 400 and res.json()["detail"]["field"] == "reply"
+    assert len(admin.get("/api/admin/reports").json()["reports"]) == 2          # nothing closed
+    assert admin.post(f"/api/admin/reports/{rejected}/resolve",
+                      json={"resolved": True, "outcome": "maybe"}).status_code == 422
+
+    assert admin.post(f"/api/admin/reports/{fixed}/resolve", json={"resolved": True, "outcome": "fixed"}).json()["outcome"] == "fixed"
+    row = admin.post(f"/api/admin/reports/{rejected}/resolve",
+                     json={"resolved": True, "outcome": "rejected", "reply": "F204 really is on floor 2."}).json()
+    assert row["outcome"] == "rejected"
+    mine = {r["report_id"]: r for r in student.get("/api/reports/mine").json()["reports"]}
+    assert (mine[fixed]["status"], mine[fixed]["reply"]) == ("fixed", None)          # a fix may go without a word
+    assert (mine[rejected]["status"], mine[rejected]["reply"]) == ("rejected", "F204 really is on floor 2.")
+    assert [e["action"] for e in admin.get("/api/admin/log").json()["entries"][:2]] == ["report.rejected", "report.done"]
+    # opened again, it is neither
+    admin.post(f"/api/admin/reports/{rejected}/resolve", json={"resolved": False})
+    assert {r["report_id"]: r for r in student.get("/api/reports/mine").json()["reports"]}[rejected]["status"] == "sent"
+    assert users.report(rejected)["outcome"] is None
+    # the pages offer both, and the profile names both
+    assert 'data-outcome="fixed"' in ADMIN_JS and 'data-outcome="rejected"' in ADMIN_JS
+    profile_js = (BASE_DIR / "static" / "profile.js").read_text()
+    assert "Fixed: the plan is put right" in profile_js and "Rejected: nothing needed changing" in profile_js
+
+
+def test_us27_a_report_closed_before_outcomes_existed_reads_done(tmp_path):
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE location_reports (report_id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,"
+                 " target_id TEXT NOT NULL, label TEXT NOT NULL, comment TEXT NOT NULL, user_id INTEGER,"
+                 " created_at TEXT NOT NULL, resolved_at TEXT, resolved_by INTEGER)")
+    conn.execute("INSERT INTO location_reports (kind, target_id, label, comment, user_id, created_at, resolved_at)"
+                 " VALUES ('room', 'F204', 'F204', 'old', 5, '2026-12-01T10:00:00', '2026-12-02T10:00:00')")
+    conn.commit(); conn.close()
+    store = UserStore(path)
+    assert store.my_reports(5)[0]["status"] == "done"
+
+
+def test_us27_the_developer_is_emailed_when_a_report_is_handed_over(student, admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr(main, "DEVELOPERS", ["dev@example.com", "dev2@example.com"])
+    monkeypatch.setattr(main, "mail_configured", lambda: True)
+    monkeypatch.setattr(main, "PUBLIC_URL", "https://campus.example")
+    monkeypatch.setattr(main, "send_developer_note", lambda email, report, link: sent.append((email, report, link)))
+    student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "One floor down."})
+    rid = admin.get("/api/admin/reports").json()["reports"][0]["report_id"]
+
+    assert admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True}).json()["mailed"] == 2
+    assert [e for e, _, _ in sent] == ["dev@example.com", "dev2@example.com"]
+    _, report, link = sent[0]
+    assert (report["label"], report["comment"], report["developer_by"]) == ("F204", "One floor down.", ADMIN)
+    assert link == f"https://campus.example/admin#report-{rid}"
+    # pressed again while it is already with them, or taken back: no second mail
+    assert admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True}).json()["mailed"] == 0
+    assert admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": False}).json()["mailed"] == 0
+    assert len(sent) == 2
+    # with nobody named, or no mail service, nobody is written to, and the page says so
+    monkeypatch.setattr(main, "DEVELOPERS", [])
+    assert admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True}).json()["mailed"] == 0
+    assert "CAMPUS_DEVELOPERS" in ADMIN_JS and "#report-" in ADMIN_JS
+
+
+def test_us27_the_developer_email_says_what_and_where():
+    from app.mailer import _developer_texts
+    subject, text, html = _developer_texts({"report_id": 7, "kind": "room", "target_id": "F204", "label": "F204",
+                                            "comment": "<b>One floor down.</b>", "developer_by": "admin@sdu.edu.kz"},
+                                           "https://campus.example/admin#report-7")
+    assert "#7" in subject and "F204" in subject
+    assert "One floor down." in text and "https://campus.example/admin#report-7" in text and "data/campus.sql" in text
+    assert "&lt;b&gt;One floor down." in html and "<b>One floor down." not in html     # the reporter's words are escaped
 
 
 def test_us27_the_pages_carry_the_loop_back():

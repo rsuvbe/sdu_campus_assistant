@@ -216,7 +216,6 @@
   "see what's on": "не болып жатқанын біліңіз",
   "what it is used for; the search finds it by this": "не үшін қолданылады; іздеу оны осы арқылы табады",
   "where it is; empty if it has no one room": "қай жерде; бір бөлмесі болмаса, бос қалдырыңыз",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз. Форма түзете алмаса (аудитория басқа қабатта не басқа жерде), хабарламаны әзірлеушіге беріңіз: жоспар түзетілгенше ол ашық тұрады.",
   "Your reports": "Сіздің хабарламаларыңыз",
   "The wrong locations you reported from the answers, and what the administrators did about them.": "Жауаптардан хабарлаған қате орындарыңыз және әкімшілер олармен не істегені.",
   "Delete your account": "Аккаунтты жою",
@@ -225,7 +224,8 @@
   "Your password, to confirm": "Растау үшін құпиясөзіңіз",
   "Delete for good": "Біржола жою",
   "History": "Тарих",
-  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Әкімшілер не өзгерткені, жаңасы бірінші: кім, қашан және не. Аккаунт жойылса да сақталады."
+  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Әкімшілер не өзгерткені, жаңасы бірінші: кім, қашан және не. Аккаунт жойылса да сақталады.",
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report fixed. If nothing is wrong, reject it and say why: whoever reported it sees your answer on their profile. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: they get an email, and the report stays open until the plan is corrected.": "Жауаптардан хабарланған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны түзетілді деп белгілеңіз. Егер бәрі дұрыс болса, оны қабылдамай, себебін жазыңыз: хабарлама авторы жауапты өз профилінде көреді. Егер форма мұны түзете алмаса (аудитория басқа қабатта немесе басқа жерде), хабарламаны әзірлеушіге беріңіз: оған хат келеді, ал хабарлама жоспар түзетілгенше ашық тұрады."
  },
  "script": {
   " · it couldn't be reached just now": " · қазір қолжетімсіз",
@@ -388,7 +388,6 @@
   "Main entrance, or any room": "Басты кіреберіс немесе кез келген аудитория",
   "Main lobby": "Басты холл",
   "Make it an event": "Іс-шара жасау",
-  "Mark done": "Орындалды",
   "Match device": "Құрылғыдағыдай",
   "Medcenter": "Медпункт",
   "Methodical Ctr": "Әдістемелік орт.",
@@ -695,7 +694,6 @@
   "put the room back as it was": "аудиторияны бұрынғы қалпына қайтарды",
   "corrected the service": "қызметті түзетті",
   "put the service back as it was": "қызметті бұрынғы қалпына қайтарды",
-  "marked the report done": "хабарламаны орындалды деп белгіледі",
   "opened the report again": "хабарламаны қайта ашты",
   "handed the report to the developer": "хабарламаны әзірлеушіге берді",
   "took the report back": "хабарламаны қайтарды",
@@ -709,7 +707,20 @@
   "Purpose": "Мақсаты",
   "Kind of room": "Бөлме түрі",
   "Note": "Ескертпе",
-  "Changed: {list}": "Өзгертілді: {list}"
+  "Changed: {list}": "Өзгертілді: {list}",
+  "rejected {when} by {who}": "қабылданбады {when}, {who}",
+  "Fixed": "Түзетілді",
+  "Reject": "Қабылдамау",
+  "Rejected": "Қабылданбады",
+  "Why nothing needs changing (whoever reported it sees this on their profile)": "Неге ештеңе өзгертудің қажеті жоқ (хабарлама авторы мұны өз профилінде көреді)",
+  "For example: we checked, F204 really is on floor 2, by the stairs": "Мысалы: тексердік, F204 шынымен 2-қабатта, баспалдақтың жанында",
+  "Say why: whoever reported it sees the answer.": "Себебін жазыңыз: хабарлама авторы жауапты көреді.",
+  "The developer has been emailed.": "Әзірлеушіге хат жіберілді.",
+  "Nobody was emailed: no developer address is set (CAMPUS_DEVELOPERS). Tell the developer yourself.": "Хат ешкімге кетпеді: әзірлеушінің мекенжайы берілмеген (CAMPUS_DEVELOPERS). Әзірлеушіге өзіңіз хабарлаңыз.",
+  "marked the report fixed": "хабарламаны түзетілді деп белгіледі",
+  "rejected the report": "хабарламаны қабылдамады",
+  "Fixed: the plan is put right": "Түзетілді: жоспар дұрысталды",
+  "Rejected: nothing needed changing": "Қабылданбады: ештеңе өзгертудің қажеті жоқ"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",
@@ -1239,6 +1250,7 @@
   "Your account is deleted.": "Аккаунтыңыз жойылды.",
   "That isn't your password. Nothing was deleted.": "Бұл сіздің құпиясөзіңіз емес. Ештеңе жойылмады.",
   "Follow it on your profile": "Оны профильде қадағалай аласыз",
-  "You have already sent this report. The administrators have it.": "Бұл хабарламаны сіз жіберіп қойғансыз. Ол әкімшілерде."
+  "You have already sent this report. The administrators have it.": "Бұл хабарламаны сіз жіберіп қойғансыз. Ол әкімшілерде.",
+  "Say why: whoever reported it sees the answer.": "Себебін жазыңыз: хабарлама авторы жауапты көреді."
  }
 }

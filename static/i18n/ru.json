@@ -216,7 +216,6 @@
   "see what's on": "узнайте, что происходит",
   "what it is used for; the search finds it by this": "для чего она; поиск находит её по этому",
   "where it is; empty if it has no one room": "где он находится; пусто, если у него нет одной аудитории",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу обработанной. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: она останется открытой, пока не исправят план.",
   "Your reports": "Ваши жалобы",
   "The wrong locations you reported from the answers, and what the administrators did about them.": "Неверные места, о которых вы сообщили из ответов, и что с ними сделали администраторы.",
   "Delete your account": "Удалить аккаунт",
@@ -225,7 +224,8 @@
   "Your password, to confirm": "Ваш пароль для подтверждения",
   "Delete for good": "Удалить навсегда",
   "History": "История",
-  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Что меняли администраторы, сначала новое: кто, когда и что. Сохраняется даже после удаления аккаунта."
+  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Что меняли администраторы, сначала новое: кто, когда и что. Сохраняется даже после удаления аккаунта.",
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report fixed. If nothing is wrong, reject it and say why: whoever reported it sees your answer on their profile. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: they get an email, and the report stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу исправленной. Если всё верно, отклоните её и объясните почему: автор жалобы увидит ответ в своём профиле. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: он получит письмо, а жалоба останется открытой, пока не исправят план."
  },
  "script": {
   " · it couldn't be reached just now": " · сейчас недоступен",
@@ -392,7 +392,6 @@
   "Main entrance, or any room": "Главный вход или любая аудитория",
   "Main lobby": "Главный холл",
   "Make it an event": "Сделать мероприятием",
-  "Mark done": "Обработано",
   "Match device": "Как на устройстве",
   "Medcenter": "Медпункт",
   "Methodical Ctr": "Методцентр",
@@ -739,7 +738,6 @@
   "put the room back as it was": "вернул(а) аудиторию как было",
   "corrected the service": "исправил(а) сервис",
   "put the service back as it was": "вернул(а) сервис как было",
-  "marked the report done": "отметил(а) жалобу рассмотренной",
   "opened the report again": "снова открыл(а) жалобу",
   "handed the report to the developer": "передал(а) жалобу разработчику",
   "took the report back": "вернул(а) жалобу",
@@ -753,7 +751,20 @@
   "Purpose": "Назначение",
   "Kind of room": "Тип помещения",
   "Note": "Примечание",
-  "Changed: {list}": "Изменено: {list}"
+  "Changed: {list}": "Изменено: {list}",
+  "rejected {when} by {who}": "отклонено {when}, {who}",
+  "Fixed": "Исправлено",
+  "Reject": "Отклонить",
+  "Rejected": "Отклонено",
+  "Why nothing needs changing (whoever reported it sees this on their profile)": "Почему ничего менять не нужно (автор жалобы увидит это в своём профиле)",
+  "For example: we checked, F204 really is on floor 2, by the stairs": "Например: проверили, F204 действительно на 2-м этаже, у лестницы",
+  "Say why: whoever reported it sees the answer.": "Объясните почему: автор жалобы увидит ответ.",
+  "The developer has been emailed.": "Разработчику отправлено письмо.",
+  "Nobody was emailed: no developer address is set (CAMPUS_DEVELOPERS). Tell the developer yourself.": "Письмо никому не ушло: адрес разработчика не задан (CAMPUS_DEVELOPERS). Сообщите разработчику сами.",
+  "marked the report fixed": "отметил(а) жалобу исправленной",
+  "rejected the report": "отклонил(а) жалобу",
+  "Fixed: the plan is put right": "Исправлено: план поправили",
+  "Rejected: nothing needed changing": "Отклонено: менять ничего не нужно"
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",
@@ -1331,6 +1342,7 @@
   "Your account is deleted.": "Ваш аккаунт удалён.",
   "That isn't your password. Nothing was deleted.": "Это не ваш пароль. Ничего не удалено.",
   "Follow it on your profile": "Следить за ней можно в профиле",
-  "You have already sent this report. The administrators have it.": "Вы уже отправили эту жалобу. Она у администраторов."
+  "You have already sent this report. The administrators have it.": "Вы уже отправили эту жалобу. Она у администраторов.",
+  "Say why: whoever reported it sees the answer.": "Объясните почему: автор жалобы увидит ответ."
  }
 }

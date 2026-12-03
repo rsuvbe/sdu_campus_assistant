@@ -394,7 +394,8 @@ SQLITE_SCHEMA = """
         developer_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
         reply        TEXT,              -- what the administrator says back to whoever reported it
         status_at    TEXT,              -- when the administrators last moved it on
-        seen_at      TEXT               -- when the reporter last looked at their reports
+        seen_at      TEXT,              -- when the reporter last looked at their reports
+        outcome      TEXT               -- once done: 'fixed' | 'rejected' (nothing was wrong)
     );
     CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at);
     CREATE INDEX IF NOT EXISTS idx_location_reports_user ON location_reports(user_id);
@@ -504,6 +505,7 @@ POSTGRES_SCHEMA = [
     "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS reply TEXT",
     "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS status_at TEXT",
     "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS seen_at TEXT",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS outcome TEXT",
     "CREATE INDEX IF NOT EXISTS idx_location_reports_user ON location_reports(user_id)",
     "CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at)",
 ]
@@ -514,7 +516,7 @@ MAX_FAVOURITES = 30
 
 # columns location_reports gained after it first went live, for an SQLite file made before them
 REPORT_COLUMNS = {"developer_at": "TEXT", "developer_by": "INTEGER REFERENCES users(user_id) ON DELETE SET NULL",
-                  "reply": "TEXT", "status_at": "TEXT", "seen_at": "TEXT"}
+                  "reply": "TEXT", "status_at": "TEXT", "seen_at": "TEXT", "outcome": "TEXT"}
 
 # columns campus_events gained after it first went live, for an SQLite file made before them
 EVENT_COLUMNS = {"search_text": "TEXT NOT NULL DEFAULT ''", "source": "TEXT", "source_id": "TEXT",
@@ -522,7 +524,7 @@ EVENT_COLUMNS = {"search_text": "TEXT NOT NULL DEFAULT ''", "source": "TEXT", "s
 
 
 REPORT_SELECT = ("SELECT r.report_id, r.kind, r.target_id, r.label, r.comment, r.created_at, r.resolved_at,"
-                 " r.developer_at, r.reply, u.email AS reported_by, v.email AS resolved_by, w.email AS developer_by"
+                 " r.developer_at, r.reply, r.outcome, u.email AS reported_by, v.email AS resolved_by, w.email AS developer_by"
                  " FROM location_reports r"
                  " LEFT JOIN users u ON u.user_id = r.user_id LEFT JOIN users v ON v.user_id = r.resolved_by"
                  " LEFT JOIN users w ON w.user_id = r.developer_by")
@@ -1213,14 +1215,16 @@ class UserStore:
         return [dict(r) for r in rows]
 
     def resolve_report(self, report_id: int, user_id: int, resolved: bool = True,
-                       reply: str | None = None) -> dict | None:
-        """Done (with an optional word back to the reporter), or opened again."""
+                       reply: str | None = None, outcome: str = "fixed") -> dict | None:
+        """Done, as `outcome` 'fixed' (the place was put right) or 'rejected' (nothing
+        was wrong), with a word back to the reporter; or opened again."""
         now = _now().isoformat()
         with self._connect() as conn:
-            row = conn.execute("UPDATE location_reports SET resolved_at = ?, resolved_by = ?, reply = ?, status_at = ?"
-                               " WHERE report_id = ? RETURNING report_id",
+            row = conn.execute("UPDATE location_reports SET resolved_at = ?, resolved_by = ?, reply = ?, status_at = ?,"
+                               " outcome = ? WHERE report_id = ? RETURNING report_id",
                                (now if resolved else None, user_id if resolved else None,
-                                (reply or None) if resolved else None, now, report_id)).fetchone()
+                                (reply or None) if resolved else None, now,
+                                outcome if resolved else None, report_id)).fetchone()
         return self.report(report_id) if row else None
 
     def hand_to_developer(self, report_id: int, user_id: int, handed: bool = True) -> dict | None:
@@ -1240,12 +1244,13 @@ class UserStore:
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT report_id, kind, target_id, label, comment, created_at, developer_at, resolved_at,"
-                " reply, status_at, seen_at FROM location_reports WHERE user_id = ?"
+                " reply, status_at, seen_at, outcome FROM location_reports WHERE user_id = ?"
                 " ORDER BY created_at DESC LIMIT 50", (user_id,)).fetchall()
         out = []
         for r in rows:
             r = dict(r)
-            status = "done" if r["resolved_at"] else "developer" if r["developer_at"] else "sent"
+            # done before fixed and rejected were told apart: plain "done"
+            status = (r["outcome"] or "done") if r["resolved_at"] else "developer" if r["developer_at"] else "sent"
             out.append({"report_id": r["report_id"], "kind": r["kind"], "target_id": r["target_id"],
                         "label": r["label"], "comment": r["comment"], "created_at": r["created_at"],
                         "status": status, "status_at": r["status_at"], "reply": r["reply"],

@@ -15,6 +15,7 @@ import os
 import re
 import time
 from datetime import date, timedelta
+from typing import Literal
 from urllib.parse import quote
 from pathlib import Path
 
@@ -39,7 +40,7 @@ from .ics import timetable_calendar
 from .engine import CampusIndex, campus_now, normalize, shown_code, shown_name
 from .floorplan import CampusMap
 from .routing import Router
-from .mailer import mail_configured, send_reset_link, send_verify_link
+from .mailer import mail_configured, send_developer_note, send_reset_link, send_verify_link
 from .news import FEEDS, PAGES, NewsFeed, fetch_feed, fetch_picture
 from .pages import render as render_page, strings_script
 from .sdulife import SduLifeSync, fetch_poster
@@ -203,6 +204,11 @@ def require_account(user: dict = Depends(current_user)) -> dict:
 # Who may add, change and delete campus events: the accounts named in
 # CAMPUS_ADMINS, comma-separated SDU addresses. Nobody, when it is unset.
 ADMINS = {e.strip().lower() for e in os.environ.get("CAMPUS_ADMINS", "").split(",") if e.strip()}
+
+
+# Who is told by email when an administrator hands a report to the developer
+# (US27): CAMPUS_DEVELOPERS, comma-separated addresses. Nobody, when it is unset.
+DEVELOPERS = [e.strip() for e in os.environ.get("CAMPUS_DEVELOPERS", "").split(",") if e.strip()]
 
 
 def is_admin(user: dict | None) -> bool:
@@ -950,26 +956,44 @@ def admin_reports(resolved: bool = Query(False, description="The ones already de
 
 @app.post("/api/admin/reports/{report_id}/resolve", tags=["administration"])
 def admin_resolve_report(report_id: int, resolved: bool = Body(True, embed=True),
+                         outcome: Literal["fixed", "rejected"] = Body(
+                             "fixed", embed=True, description="fixed: the place was put right; "
+                             "rejected: nothing was wrong (then the reply must say why)"),
                          reply: str = Body("", embed=True, max_length=REPORT_COMMENT_MAX,
                                            description="What was done, shown to whoever reported it"),
                          user: dict = Depends(require_admin)):
-    row = users.resolve_report(report_id, user["user_id"], resolved, " ".join(reply.split()))
+    reply = " ".join(reply.split())
+    if resolved and outcome == "rejected" and not reply:
+        # the reporter sees the answer: a refusal without a reason tells them nothing
+        raise _bad("reply", i18n.t("Say why: whoever reported it sees the answer."))
+    row = users.resolve_report(report_id, user["user_id"], resolved, reply, outcome)
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
-    audit(user, "report.done" if resolved else "report.reopen", f"#{report_id} {row['label']}", row.get("reply"))
+    action = ("report.rejected" if outcome == "rejected" else "report.done") if resolved else "report.reopen"
+    audit(user, action, f"#{report_id} {row['label']}", row.get("reply"))
     return row
 
 
 @app.post("/api/admin/reports/{report_id}/developer", tags=["administration"])
-def admin_report_to_developer(report_id: int, developer: bool = Body(True, embed=True),
+def admin_report_to_developer(background: BackgroundTasks, report_id: int,
+                              developer: bool = Body(True, embed=True),
                               user: dict = Depends(require_admin)):
     """A report the form can't fix (where a room is), handed to the developer;
-    `developer: false` takes it back."""
+    `developer: false` takes it back. Handing it over emails CAMPUS_DEVELOPERS:
+    `mailed` says how many were written to."""
+    was = users.report(report_id)
     row = users.hand_to_developer(report_id, user["user_id"], developer)
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
     audit(user, "report.developer" if developer else "report.back", f"#{report_id} {row['label']}")
-    return row
+    mailed = 0
+    # once per handing over: pressing it again on a report already with them writes no second mail
+    if developer and not was["developer_at"] and mail_configured():
+        link = f"{PUBLIC_URL or ''}/admin#report-{report_id}"
+        for email in DEVELOPERS:
+            background.add_task(send_developer_note, email, row, link)
+            mailed += 1
+    return {**row, "mailed": mailed}
 
 
 @app.delete("/api/admin/reports/{report_id}", tags=["administration"])
