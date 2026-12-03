@@ -35,7 +35,7 @@ async function call(path, options = {}) {
 }
 
 function pageError(err) {
-  const box = $("#ad-error");
+  const box = $("#adm-error");
   box.textContent = err ? err.message : "";
   box.hidden = !err;
 }
@@ -44,7 +44,7 @@ const when = (iso) => new Date(iso).toLocaleString(window.LOCALE, { dateStyle: "
 
 /* ------------------------------------------------------------ tabs */
 function showTab(name) {
-  document.querySelectorAll(".ad-tabs [role=tab]").forEach((tab) => {
+  document.querySelectorAll(".adm-tabs [role=tab]").forEach((tab) => {
     const on = tab.id === `tab-${name}`;
     tab.setAttribute("aria-selected", String(on));
     tab.tabIndex = on ? 0 : -1;
@@ -59,7 +59,7 @@ async function loadReports() {
   try {
     const data = await call(`/api/admin/reports${resolved ? "?resolved=1" : ""}`);
     admin.reports = data.reports;
-    if (!resolved) $("#ad-open").textContent = data.reports.length ? ` ${data.reports.length}` : "";
+    if (!resolved) $("#adm-open").textContent = data.reports.length ? ` ${data.reports.length}` : "";
     renderReports(resolved);
     pageError(null);
   } catch (err) {
@@ -71,17 +71,17 @@ async function loadReports() {
 function renderReports(resolved) {
   const list = $("#rp-list");
   if (!admin.reports.length) {
-    list.innerHTML = `<li class="ad-empty">${esc(resolved ? t("No report has been marked done yet.") : t("No open reports. Nobody has reported a wrong location."))}</li>`;
+    list.innerHTML = `<li class="adm-empty">${esc(resolved ? t("No report has been marked done yet.") : t("No open reports. Nobody has reported a wrong location."))}</li>`;
     return;
   }
-  list.innerHTML = admin.reports.map((r) => `<li class="ad-row ad-report">
-      <div class="ad-row-main">
-        <p class="ad-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="ad-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span></p>
-        <p class="ad-comment">${esc(r.comment)}</p>
-        <p class="ad-meta">${esc(t("Sent {when} by {who}", { when: when(r.created_at), who: r.reported_by || t("a visitor") }))}${
+  list.innerHTML = admin.reports.map((r) => `<li class="adm-row adm-report">
+      <div class="adm-row-main">
+        <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span></p>
+        <p class="adm-comment">${esc(r.comment)}</p>
+        <p class="adm-meta">${esc(t("Sent {when} by {who}", { when: when(r.created_at), who: r.reported_by || t("a visitor") }))}${
           r.resolved_at ? ` · ${esc(t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" }))}` : ""}</p>
       </div>
-      <div class="ad-row-actions">
+      <div class="adm-row-actions">
         <button type="button" class="btn-line" data-fix="${esc(r.kind)}:${esc(r.target_id)}">${icon("edit")}${esc(t("Correct it"))}</button>
         <button type="button" class="btn-line" data-resolve="${r.report_id}" data-to="${r.resolved_at ? "0" : "1"}">${
           r.resolved_at ? esc(t("Open again")) : `${icon("check")}${esc(t("Mark done"))}`}</button>
@@ -148,14 +148,14 @@ function renderRooms() {
   $("#rm-meta").textContent = q
     ? tn(rooms.length, "{n} room matches", "{n} rooms match") + (rooms.length > shown.length ? ` · ${t("the first {n} shown", { n: shown.length })}` : "")
     : t("{n} rooms in the directory; find one by its code, name or purpose.", { n: admin.rooms.length });
-  $("#rm-list").innerHTML = (q ? shown : admin.rooms.filter((r) => r.edited)).map((r) => `<li class="ad-row">
-      <div class="ad-row-main">
-        <p class="ad-row-title"><b>${esc(r.shown)}</b>${r.name && r.name !== r.code ? ` ${esc(r.name)}` : ""}${
-          r.edited ? ` <span class="ad-tag edited">${esc(t("corrected"))}</span>` : ""}</p>
-        <p class="ad-meta">${esc(t("Block {block} · Floor {floor}", { block: r.block, floor: r.floor }))} · ${esc(r.purpose || typeName(r.type))}</p>
+  $("#rm-list").innerHTML = (q ? shown : admin.rooms.filter((r) => r.edited)).map((r) => `<li class="adm-row">
+      <div class="adm-row-main">
+        <p class="adm-row-title"><b>${esc(r.shown)}</b>${r.name && r.name !== r.code ? ` ${esc(r.name)}` : ""}${
+          r.edited ? ` <span class="adm-tag edited">${esc(t("corrected"))}</span>` : ""}</p>
+        <p class="adm-meta">${esc(t("Block {block} · Floor {floor}", { block: r.block, floor: r.floor }))} · ${esc(r.purpose || typeName(r.type))}</p>
       </div>
-      <div class="ad-row-actions"><button type="button" class="btn-line" data-room="${esc(r.code)}">${icon("edit")}${esc(t("Correct"))}</button></div>
-    </li>`).join("") || (q ? `<li class="ad-empty">${esc(t("No room matches that."))}</li>` : "");
+      <div class="adm-row-actions"><button type="button" class="btn-line" data-room="${esc(r.code)}">${icon("edit")}${esc(t("Correct"))}</button></div>
+    </li>`).join("") || (q ? `<li class="adm-empty">${esc(t("No room matches that."))}</li>` : "");
 }
 
 function openRoom(room) {
@@ -216,13 +216,13 @@ function hoursSummary(hours) {
 }
 
 function renderServices() {
-  $("#sv-list").innerHTML = admin.services.map((s) => `<li class="ad-row">
-      <div class="ad-row-main">
-        <p class="ad-row-title"><b>${esc(s.name)}</b>${s.room ? ` <span class="ad-tag">${esc(s.room_label || s.room)}</span>` : ""}${
-          s.edited ? ` <span class="ad-tag edited">${esc(t("corrected"))}</span>` : ""}</p>
-        <p class="ad-meta">${esc(hoursSummary(s.hours))}</p>
+  $("#sv-list").innerHTML = admin.services.map((s) => `<li class="adm-row">
+      <div class="adm-row-main">
+        <p class="adm-row-title"><b>${esc(s.name)}</b>${s.room ? ` <span class="adm-tag">${esc(s.room_label || s.room)}</span>` : ""}${
+          s.edited ? ` <span class="adm-tag edited">${esc(t("corrected"))}</span>` : ""}</p>
+        <p class="adm-meta">${esc(hoursSummary(s.hours))}</p>
       </div>
-      <div class="ad-row-actions"><button type="button" class="btn-line" data-service="${esc(s.service_id)}">${icon("edit")}${esc(t("Correct"))}</button></div>
+      <div class="adm-row-actions"><button type="button" class="btn-line" data-service="${esc(s.service_id)}">${icon("edit")}${esc(t("Correct"))}</button></div>
     </li>`).join("");
 }
 
@@ -232,7 +232,7 @@ function openService(svc) {
   $("#sv-name").value = svc.name;
   $("#sv-room").value = svc.room;
   $("#sv-notes").value = svc.notes;
-  $("#sv-days").innerHTML = DAYS.map((day, i) => `<label class="ad-day" for="sv-day-${i}">
+  $("#sv-days").innerHTML = DAYS.map((day, i) => `<label class="adm-day" for="sv-day-${i}">
       <span>${esc(day)}</span>
       <input id="sv-day-${i}" data-day="${i}" type="text" inputmode="numeric" maxlength="60"
         value="${esc(hoursText(svc.hours[String(i)]))}" placeholder="${esc(t("closed"))}">
@@ -307,7 +307,7 @@ function formError(prefix, err) {
 }
 
 function setup() {
-  const tabs = [...document.querySelectorAll(".ad-tabs [role=tab]")];
+  const tabs = [...document.querySelectorAll(".adm-tabs [role=tab]")];
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => showTab(tab.id.slice(4)));
     tab.addEventListener("keydown", (e) => {
