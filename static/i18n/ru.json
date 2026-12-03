@@ -216,7 +216,9 @@
   "see what's on": "узнайте, что происходит",
   "what it is used for; the search finds it by this": "для чего она; поиск находит её по этому",
   "where it is; empty if it has no one room": "где он находится; пусто, если у него нет одной аудитории",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу обработанной. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: она останется открытой, пока не исправят план."
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу обработанной. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: она останется открытой, пока не исправят план.",
+  "Your reports": "Ваши жалобы",
+  "The wrong locations you reported from the answers, and what the administrators did about them.": "Неверные места, о которых вы сообщили из ответов, и что с ними сделали администраторы."
  },
  "script": {
   " · it couldn't be reached just now": " · сейчас недоступен",
@@ -706,7 +708,25 @@
   "With the developer": "У разработчика",
   "handed to the developer {when} by {who}": "передано разработчику {when}, {who}",
   "Take it back": "Вернуть",
-  "To the developer": "Разработчику"
+  "To the developer": "Разработчику",
+  "Your answer": "Ваш ответ:",
+  "Answer to whoever reported it (they see it on their profile)": "Ответ автору жалобы (он увидит его в своём профиле)",
+  "For example: corrected, F204 is now on floor 2": "Например: исправили, F204 теперь на 2-м этаже",
+  "Your profile: an answer to your report": "Ваш профиль: есть ответ на вашу жалобу",
+  "Your profile": "Ваш профиль",
+  "An answer to your report is on your profile": "В профиле ответ на вашу жалобу",
+  "Sent, not looked at yet": "Отправлена, ещё не рассмотрена",
+  "With the developer: the plan itself needs changing": "У разработчика: нужно исправить сам план",
+  "Done": "Рассмотрена",
+  "New": "Новое",
+  "Administrators' answer": "Ответ администраторов:",
+  "Sent {when}": "Отправлена {when}",
+  "All done": "Все рассмотрены",
+  "{n} still open": [
+   "{n} ещё открыта",
+   "{n} ещё открыты",
+   "{n} ещё открыто"
+  ]
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",

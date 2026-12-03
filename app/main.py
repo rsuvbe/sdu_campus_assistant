@@ -364,7 +364,9 @@ def logout(request: Request, response: Response):
 
 @app.get("/api/auth/me", tags=["accounts"])
 def me(user: dict = Depends(current_user)):
-    return {"user": {**user, "admin": is_admin(user)}}
+    # US27: how many of the account's reports moved on since it last looked (the dot on the profile)
+    unread = users.unread_reports(user["user_id"]) if user["role"] != ROLE_VISITOR else 0
+    return {"user": {**user, "admin": is_admin(user), "reports_unread": unread}}
 
 
 # ---------------------------------------------------------------------- data
@@ -522,6 +524,21 @@ def add_report(form: ReportForm, user: dict = Depends(current_user)):
     users.add_report(kind, target_id, label, comment,
                      None if user["role"] == ROLE_VISITOR else user["user_id"])
     return {"ok": True, "message": i18n.t("Thank you. The administrators will check it and put the plan right.")}
+
+
+@app.get("/api/reports/mine", tags=["reports"])
+def my_reports(user: dict = Depends(require_account)):
+    """The account's own reports and where each stands: sent, with the developer,
+    or done, with the administrators' word back (US27). A visitor's are not kept
+    against anyone, so a visitor has none."""
+    return {"reports": users.my_reports(user["user_id"])}
+
+
+@app.post("/api/reports/mine/seen", tags=["reports"])
+def my_reports_seen(user: dict = Depends(require_account)):
+    """The account has looked at its reports: the dot on the profile goes."""
+    users.mark_reports_seen(user["user_id"])
+    return {"ok": True}
 
 
 # ------------------------------------------------- US26: the administrator's page
@@ -701,8 +718,10 @@ def admin_reports(resolved: bool = Query(False, description="The ones already de
 
 @app.post("/api/admin/reports/{report_id}/resolve", tags=["administration"])
 def admin_resolve_report(report_id: int, resolved: bool = Body(True, embed=True),
+                         reply: str = Body("", embed=True, max_length=REPORT_COMMENT_MAX,
+                                           description="What was done, shown to whoever reported it"),
                          user: dict = Depends(require_admin)):
-    row = users.resolve_report(report_id, user["user_id"], resolved)
+    row = users.resolve_report(report_id, user["user_id"], resolved, " ".join(reply.split()))
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
     return row

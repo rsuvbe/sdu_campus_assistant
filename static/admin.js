@@ -78,7 +78,8 @@ function renderReports(resolved) {
       <div class="adm-row-main">
         <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span>${
           r.developer_at && !r.resolved_at ? ` <span class="adm-tag dev">${esc(t("With the developer"))}</span>` : ""}</p>
-        <p class="adm-comment">${esc(r.comment)}</p>
+        <p class="adm-comment">${esc(r.comment)}</p>${
+          r.reply ? `<p class="adm-reply"><span class="field-label">${esc(t("Your answer"))}</span> ${esc(r.reply)}</p>` : ""}
         <p class="adm-meta">${esc(t("Sent {when} by {who}", { when: when(r.created_at), who: r.reported_by || t("a visitor") }))}${
           r.developer_at ? ` · ${esc(t("handed to the developer {when} by {who}", { when: when(r.developer_at), who: r.developer_by || "—" }))}` : ""}${
           r.resolved_at ? ` · ${esc(t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" }))}` : ""}</p>
@@ -94,11 +95,41 @@ function renderReports(resolved) {
     </li>`).join("");
 }
 
+// "Mark done" first asks what was done: the person who reported it sees the answer
+// on their profile. Leaving it empty is allowed (a plain "done").
+function askReply(button) {
+  const row = button.closest(".adm-report");
+  if (row.querySelector(".adm-done")) { row.querySelector(".adm-done textarea").focus(); return; }
+  const id = button.dataset.resolve;
+  const form = document.createElement("form");
+  form.className = "adm-done";
+  form.innerHTML = `<label class="field-label" for="reply-${id}">${esc(t("Answer to whoever reported it (they see it on their profile)"))}</label>
+    <textarea id="reply-${id}" rows="2" maxlength="1000" placeholder="${esc(t("For example: corrected, F204 is now on floor 2"))}"></textarea>
+    <div class="adm-done-row">
+      <button type="submit" class="btn-go">${icon("check")}${esc(t("Mark done"))}</button>
+      <button type="button" class="btn-line" data-done-cancel>${esc(t("Cancel"))}</button>
+    </div>`;
+  row.append(form);
+  form.querySelector("[data-done-cancel]").addEventListener("click", () => { form.remove(); button.focus(); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submit = form.querySelector("[type=submit]");
+    submit.disabled = true;
+    try {
+      await call(`/api/admin/reports/${id}/resolve`, { method: "POST",
+        body: JSON.stringify({ resolved: true, reply: form.querySelector("textarea").value }) });
+      await loadReports();
+    } catch (err) { pageError(err); submit.disabled = false; }
+  });
+  form.querySelector("textarea").focus();
+}
+
 async function resolveReport(button) {
+  if (button.dataset.to === "1") { askReply(button); return; }
   button.disabled = true;
   try {
     await call(`/api/admin/reports/${button.dataset.resolve}/resolve`, { method: "POST",
-      body: JSON.stringify({ resolved: button.dataset.to === "1" }) });
+      body: JSON.stringify({ resolved: false }) });
     await loadReports();
   } catch (err) { pageError(err); button.disabled = false; }
 }

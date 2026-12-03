@@ -601,3 +601,43 @@ def test_us27_an_older_reports_table_gains_the_developer_columns(tmp_path):
     store = UserStore(path)
     assert store.reports()[0]["developer_at"] is None
     assert store.hand_to_developer(store.reports()[0]["report_id"], None)["developer_at"]
+
+
+def test_us27_the_reporter_sees_where_their_report_stands_and_the_answer(student, admin):
+    """The loop back: the account that reported sees its reports on its profile,
+    each one's status (sent, with the developer, done) and the administrators'
+    answer, and a dot on the profile button until it has looked."""
+    student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "One floor down."})
+    mine = student.get("/api/reports/mine").json()["reports"]
+    assert [(r["label"], r["status"], r["unread"], r["reply"]) for r in mine] == [("F204", "sent", False, None)]
+    assert student.get("/api/auth/me").json()["user"]["reports_unread"] == 0
+    rid = mine[0]["report_id"]
+
+    admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True})
+    assert student.get("/api/reports/mine").json()["reports"][0]["status"] == "developer"
+    assert student.get("/api/auth/me").json()["user"]["reports_unread"] == 1
+    assert student.post("/api/reports/mine/seen").json()["ok"]
+    assert student.get("/api/auth/me").json()["user"]["reports_unread"] == 0
+
+    time.sleep(0.01)
+    res = admin.post(f"/api/admin/reports/{rid}/resolve", json={"resolved": True, "reply": "  Moved F204 to floor 2. "})
+    assert res.json()["reply"] == "Moved F204 to floor 2."
+    row = student.get("/api/reports/mine").json()["reports"][0]
+    assert (row["status"], row["reply"], row["unread"]) == ("done", "Moved F204 to floor 2.", True)
+    assert student.get("/api/auth/me").json()["user"]["reports_unread"] == 1
+    # the reporter sees no administrator's address, only what they need
+    assert not {"reported_by", "resolved_by", "developer_by"} & set(row)
+    # opened again, the answer goes with the "done"
+    admin.post(f"/api/admin/reports/{rid}/resolve", json={"resolved": False})
+    assert student.get("/api/reports/mine").json()["reports"][0]["reply"] is None
+    # someone else's reports are not shown, and a visitor has none to see
+    assert someone(77).get("/api/reports/mine").json()["reports"] == []
+    assert visitor().get("/api/reports/mine").status_code in (401, 403)
+    assert visitor().get("/api/auth/me").json()["user"]["reports_unread"] == 0
+
+
+def test_us27_the_pages_carry_the_loop_back():
+    assert "askReply" in ADMIN_JS and "reply" in ADMIN_JS
+    profile_js = (STATIC / "profile.js").read_text()
+    assert "/api/reports/mine" in profile_js and "/api/reports/mine/seen" in profile_js
+    assert "has-news" in APP_JS and 'id="my-reports"' in (STATIC / "profile.html").read_text()

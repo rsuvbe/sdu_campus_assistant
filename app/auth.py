@@ -348,9 +348,13 @@ SQLITE_SCHEMA = """
         resolved_at TEXT,
         resolved_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
         developer_at TEXT,              -- handed to the developer: the form can't fix it (a room's place)
-        developer_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL
+        developer_by INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+        reply        TEXT,              -- what the administrator says back to whoever reported it
+        status_at    TEXT,              -- when the administrators last moved it on
+        seen_at      TEXT               -- when the reporter last looked at their reports
     );
     CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at);
+    CREATE INDEX IF NOT EXISTS idx_location_reports_user ON location_reports(user_id);
 """
 POSTGRES_SCHEMA = [
     """CREATE TABLE IF NOT EXISTS users (
@@ -430,6 +434,10 @@ POSTGRES_SCHEMA = [
         resolved_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL)""",
     "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS developer_at TEXT",
     "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS developer_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS reply TEXT",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS status_at TEXT",
+    "ALTER TABLE location_reports ADD COLUMN IF NOT EXISTS seen_at TEXT",
+    "CREATE INDEX IF NOT EXISTS idx_location_reports_user ON location_reports(user_id)",
     "CREATE INDEX IF NOT EXISTS idx_location_reports_open ON location_reports(resolved_at, created_at)",
 ]
 
@@ -438,7 +446,8 @@ HISTORY_KEEP = 10
 MAX_FAVOURITES = 30
 
 # columns location_reports gained after it first went live, for an SQLite file made before them
-REPORT_COLUMNS = {"developer_at": "TEXT", "developer_by": "INTEGER REFERENCES users(user_id) ON DELETE SET NULL"}
+REPORT_COLUMNS = {"developer_at": "TEXT", "developer_by": "INTEGER REFERENCES users(user_id) ON DELETE SET NULL",
+                  "reply": "TEXT", "status_at": "TEXT", "seen_at": "TEXT"}
 
 # columns campus_events gained after it first went live, for an SQLite file made before them
 EVENT_COLUMNS = {"search_text": "TEXT NOT NULL DEFAULT ''", "source": "TEXT", "source_id": "TEXT",
@@ -446,7 +455,7 @@ EVENT_COLUMNS = {"search_text": "TEXT NOT NULL DEFAULT ''", "source": "TEXT", "s
 
 
 REPORT_SELECT = ("SELECT r.report_id, r.kind, r.target_id, r.label, r.comment, r.created_at, r.resolved_at,"
-                 " r.developer_at, u.email AS reported_by, v.email AS resolved_by, w.email AS developer_by"
+                 " r.developer_at, r.reply, u.email AS reported_by, v.email AS resolved_by, w.email AS developer_by"
                  " FROM location_reports r"
                  " LEFT JOIN users u ON u.user_id = r.user_id LEFT JOIN users v ON v.user_id = r.resolved_by"
                  " LEFT JOIN users w ON w.user_id = r.developer_by")
@@ -980,23 +989,55 @@ class UserStore:
             rows = conn.execute(f"{REPORT_SELECT} WHERE {where} LIMIT 200").fetchall()
         return [dict(r) for r in rows]
 
-    def resolve_report(self, report_id: int, user_id: int, resolved: bool = True) -> dict | None:
+    def resolve_report(self, report_id: int, user_id: int, resolved: bool = True,
+                       reply: str | None = None) -> dict | None:
+        """Done (with an optional word back to the reporter), or opened again."""
+        now = _now().isoformat()
         with self._connect() as conn:
-            row = conn.execute("UPDATE location_reports SET resolved_at = ?, resolved_by = ?"
+            row = conn.execute("UPDATE location_reports SET resolved_at = ?, resolved_by = ?, reply = ?, status_at = ?"
                                " WHERE report_id = ? RETURNING report_id",
-                               (_now().isoformat() if resolved else None, user_id if resolved else None,
-                                report_id)).fetchone()
+                               (now if resolved else None, user_id if resolved else None,
+                                (reply or None) if resolved else None, now, report_id)).fetchone()
         return self.report(report_id) if row else None
 
     def hand_to_developer(self, report_id: int, user_id: int, handed: bool = True) -> dict | None:
         """A report the administrators' form can't settle (a room on another floor, in
         another place): it stays open, marked for the developer, until it is done."""
         with self._connect() as conn:
-            row = conn.execute("UPDATE location_reports SET developer_at = ?, developer_by = ?"
+            row = conn.execute("UPDATE location_reports SET developer_at = ?, developer_by = ?, status_at = ?"
                                " WHERE report_id = ? RETURNING report_id",
                                (_now().isoformat() if handed else None, user_id if handed else None,
-                                report_id)).fetchone()
+                                _now().isoformat(), report_id)).fetchone()
         return self.report(report_id) if row else None
+
+    def my_reports(self, user_id: int) -> list[dict]:
+        """The reports an account sent, newest first, as the sender sees them: what
+        it is about, what they wrote, where it stands and the administrators' word.
+        `unread`: moved on since they last looked."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT report_id, kind, target_id, label, comment, created_at, developer_at, resolved_at,"
+                " reply, status_at, seen_at FROM location_reports WHERE user_id = ?"
+                " ORDER BY created_at DESC LIMIT 50", (user_id,)).fetchall()
+        out = []
+        for r in rows:
+            r = dict(r)
+            status = "done" if r["resolved_at"] else "developer" if r["developer_at"] else "sent"
+            out.append({"report_id": r["report_id"], "kind": r["kind"], "target_id": r["target_id"],
+                        "label": r["label"], "comment": r["comment"], "created_at": r["created_at"],
+                        "status": status, "status_at": r["status_at"], "reply": r["reply"],
+                        "unread": bool(r["status_at"] and (not r["seen_at"] or r["seen_at"] < r["status_at"]))})
+        return out
+
+    def unread_reports(self, user_id: int) -> int:
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS n FROM location_reports WHERE user_id = ? AND status_at IS NOT NULL"
+                               " AND (seen_at IS NULL OR seen_at < status_at)", (user_id,)).fetchone()
+        return int(row["n"])
+
+    def mark_reports_seen(self, user_id: int) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE location_reports SET seen_at = ? WHERE user_id = ?", (_now().isoformat(), user_id))
 
     def delete_report(self, report_id: int) -> bool:
         with self._connect() as conn:

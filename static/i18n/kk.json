@@ -216,7 +216,9 @@
   "see what's on": "не болып жатқанын біліңіз",
   "what it is used for; the search finds it by this": "не үшін қолданылады; іздеу оны осы арқылы табады",
   "where it is; empty if it has no one room": "қай жерде; бір бөлмесі болмаса, бос қалдырыңыз",
-  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз. Форма түзете алмаса (аудитория басқа қабатта не басқа жерде), хабарламаны әзірлеушіге беріңіз: жоспар түзетілгенше ол ашық тұрады."
+  "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз. Форма түзете алмаса (аудитория басқа қабатта не басқа жерде), хабарламаны әзірлеушіге беріңіз: жоспар түзетілгенше ол ашық тұрады.",
+  "Your reports": "Сіздің хабарламаларыңыз",
+  "The wrong locations you reported from the answers, and what the administrators did about them.": "Жауаптардан хабарлаған қате орындарыңыз және әкімшілер олармен не істегені."
  },
  "script": {
   " · it couldn't be reached just now": " · қазір қолжетімсіз",
@@ -666,7 +668,21 @@
   "With the developer": "Әзірлеушіде",
   "handed to the developer {when} by {who}": "{when} әзірлеушіге берілді, {who}",
   "Take it back": "Қайтару",
-  "To the developer": "Әзірлеушіге"
+  "To the developer": "Әзірлеушіге",
+  "Your answer": "Сіздің жауабыңыз:",
+  "Answer to whoever reported it (they see it on their profile)": "Хабарлаған адамға жауап (ол оны өз профилінде көреді)",
+  "For example: corrected, F204 is now on floor 2": "Мысалы: түзетілді, F204 енді 2-қабатта",
+  "Your profile: an answer to your report": "Профиліңіз: хабарламаңызға жауап бар",
+  "Your profile": "Профиліңіз",
+  "An answer to your report is on your profile": "Профиліңізде хабарламаңызға жауап бар",
+  "Sent, not looked at yet": "Жіберілді, әлі қаралмады",
+  "With the developer: the plan itself needs changing": "Әзірлеушіде: жоспардың өзін түзету керек",
+  "Done": "Қаралды",
+  "New": "Жаңа",
+  "Administrators' answer": "Әкімшілер жауабы:",
+  "Sent {when}": "{when} жіберілді",
+  "All done": "Барлығы қаралды",
+  "{n} still open": "{n} әлі ашық"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",

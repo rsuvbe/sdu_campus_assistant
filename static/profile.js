@@ -85,8 +85,70 @@ async function load() {
   $("#member").hidden = false;
   $("#admin-link").hidden = !user.admin;   // US26: only an administrator has the page
   loadTimetable();
+  loadReports();
   // the timetable used to live here: an old link to it goes to its own page
   if (location.hash === "#timetable") location.replace("/schedule");
+}
+
+/* ------------------------------------------------------------ your reports (US27) */
+// The wrong locations this account reported and where each stands; shown only
+// when there is one. Opening the profile counts as having seen the news, so the
+// dot on the profile button goes.
+const REPORT_STATUS = {
+  sent: () => t("Sent, not looked at yet"),
+  developer: () => t("With the developer: the plan itself needs changing"),
+  done: () => t("Done"),
+};
+
+async function loadReports() {
+  let reports;
+  try {
+    const res = await fetch("/api/reports/mine");
+    if (!res.ok) return;
+    reports = (await res.json()).reports;
+  } catch { return; }
+  if (!reports.length) return;
+  const list = $("#mr-list");
+  list.replaceChildren(...reports.map((r) => {
+    const li = document.createElement("li");
+    li.className = `mr-item ${r.status}${r.unread ? " unread" : ""}`;
+    const head = document.createElement("p");
+    head.className = "mr-head";
+    const label = document.createElement("b");
+    label.textContent = r.label;
+    const status = document.createElement("span");
+    status.className = `mr-status ${r.status}`;
+    status.textContent = REPORT_STATUS[r.status]();
+    head.append(label, " ", status);
+    if (r.unread) {
+      const fresh = document.createElement("span");
+      fresh.className = "mr-new";
+      fresh.textContent = t("New");
+      head.append(" ", fresh);
+    }
+    const comment = document.createElement("p");
+    comment.className = "mr-comment";
+    comment.textContent = r.comment;
+    li.append(head, comment);
+    if (r.reply) {
+      const reply = document.createElement("p");
+      reply.className = "mr-reply";
+      const who = document.createElement("span");
+      who.className = "field-label";
+      who.textContent = t("Administrators' answer");
+      reply.append(who, " ", r.reply);
+      li.append(reply);
+    }
+    const meta = document.createElement("p");
+    meta.className = "mr-meta";
+    meta.textContent = t("Sent {when}", { when: new Date(r.created_at).toLocaleString(window.LOCALE, { dateStyle: "medium", timeStyle: "short" }) });
+    li.append(meta);
+    return li;
+  }));
+  const open = reports.filter((r) => r.status !== "done").length;
+  $("#mr-count").textContent = open ? tn(open, "{n} still open", "{n} still open") : t("All done");
+  $("#my-reports").hidden = false;
+  if (reports.some((r) => r.unread)) fetch("/api/reports/mine/seen", { method: "POST" }).catch(() => {});
 }
 
 /* ------------------------------------------------------------ timetable */

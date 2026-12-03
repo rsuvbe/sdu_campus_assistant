@@ -18,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/styles.css?v=114">
-<link rel="stylesheet" href="/static/auth.css?v=75">
+<link rel="stylesheet" href="/static/styles.css?v=115">
+<link rel="stylesheet" href="/static/auth.css?v=76">
 </head>
 <body class="profile-body">
 
@@ -145,11 +145,20 @@
       <p class="auth-lead">Correct rooms, services and opening hours, and read the wrong locations people reported.</p>
       <a class="btn-go" href="/admin">Open administration<svg class="i" aria-hidden="true"><use href="#i-right"/></svg></a>
     </section>
+
+    <section class="tt-card my-reports" id="my-reports" aria-labelledby="mr-title" hidden>
+      <div class="tt-head">
+        <h2 class="section-title" id="mr-title">Your reports</h2>
+        <span class="tt-count" id="mr-count"></span>
+      </div>
+      <p class="auth-lead">The wrong locations you reported from the answers, and what the administrators did about them.</p>
+      <ul class="mr-list" id="mr-list"></ul>
+    </section>
   </div>
 </main>
 <script src="/static/i18n.js?v=1"></script>
 <script src="/static/theme.js?v=8"></script>
 <script src="/static/reminders.js?v=3"></script>
-<script src="/static/profile.js?v=9"></script>
+<script src="/static/profile.js?v=10"></script>
 </body>
 </html>

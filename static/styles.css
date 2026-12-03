@@ -255,6 +255,8 @@ input { caret-color: var(--dest); }
 }
 .icon-btn .i { width: 18px; height: 18px; }
 .icon-btn.square { width: 40px; padding: 0; }
+.icon-btn.has-news { position: relative; }
+.icon-btn.has-news::after { content: ""; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--peach, #E89A64); box-shadow: 0 0 0 2px var(--navy); }
 .icon-btn:hover { background: var(--navy-hi); border-color: color-mix(in srgb, var(--on-navy) 45%, transparent); }
 .icon-btn:focus-visible, .bar :focus-visible, .composer :focus-visible { outline-color: #FFFFFF; }
 
