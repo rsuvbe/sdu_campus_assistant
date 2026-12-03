@@ -111,22 +111,39 @@ def inline_script_hashes() -> list[str]:
 # it in a worker made from a blob and fetches the English data from tessdata.
 TESSERACT_ORIGINS = "https://cdn.jsdelivr.net"
 TESSDATA_ORIGIN = "https://tessdata.projectnaptha.com"
-CONTENT_SECURITY_POLICY = "; ".join([
-    "default-src 'self'",
-    f"script-src 'self' {' '.join(inline_script_hashes())} {TESSERACT_ORIGINS} 'wasm-unsafe-eval'",
-    # style attributes are written by the scripts (a bar's width, a lane's place)
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    # data: is the reader's engine unpacking what it carries inside itself
-    f"connect-src 'self' data: {TESSERACT_ORIGINS} {TESSDATA_ORIGIN}",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    "form-action 'self'",
-])
+def build_policy() -> str:
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src 'self' {' '.join(inline_script_hashes())} {TESSERACT_ORIGINS} 'wasm-unsafe-eval'",
+        # style attributes are written by the scripts (a bar's width, a lane's place)
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        # data: is the reader's engine unpacking what it carries inside itself
+        f"connect-src 'self' data: {TESSERACT_ORIGINS} {TESSDATA_ORIGIN}",
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "form-action 'self'",
+    ])
+
+
+_policy = {"stamp": None, "value": ""}
+
+
+def content_security_policy() -> str:
+    """The policy, built again when the translation files change: the hash of the
+    texts each page carries changes with them (an edit on a laptop; on Vercel the
+    files never change after a deploy)."""
+    stamp = i18n.files_stamp()
+    if _policy["stamp"] != stamp:
+        _policy.update(stamp=stamp, value=build_policy())
+    return _policy["value"]
+
+
+CONTENT_SECURITY_POLICY = content_security_policy()
 
 # Sent with every answer. The site is never shown inside another site's frame
 # (no clicking the administrators' buttons through a disguise), only its own
@@ -135,7 +152,7 @@ CONTENT_SECURITY_POLICY = "; ".join([
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    # Content-Security-Policy: added per answer, content_security_policy()
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }
@@ -152,6 +169,7 @@ async def campus_and_timing(request: Request, call_next):
     response.headers["Server-Timing"] = f"app;dur={ms:.1f}"
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
+    response.headers.setdefault("Content-Security-Policy", content_security_policy())
     if path in TIMED:
         timing_log.info("%s %.0f ms %s", path, ms, response.status_code)
     return response
@@ -841,6 +859,7 @@ def admin_edit_room(code: str, form: RoomEdit, user: dict = Depends(require_admi
         users.save_edit("room", room["room_id"], changed, user["user_id"])
     else:
         users.drop_edit("room", room["room_id"])
+    audit(user, "room.edit" if changed else "room.undo", code, changed)
     reload_campus()
     return _admin_room(_room_by_code(code))
 
@@ -850,8 +869,23 @@ def admin_undo_room(code: str, user: dict = Depends(require_admin)):
     """Put a room back as campus.db has it."""
     room = _room_by_code(code)
     users.drop_edit("room", room["room_id"])
+    audit(user, "room.undo", code)
     reload_campus()
     return _admin_room(_room_by_code(code))
+
+
+def audit(user: dict, action: str, target: str, detail=None) -> None:
+    """One line in the administrators' log (GET /api/admin/log). A list of changed
+    fields is kept as their names; anything else as text."""
+    if isinstance(detail, dict):
+        detail = ", ".join(sorted(detail))
+    users.log_admin(user, action, target, detail)
+
+
+@app.get("/api/admin/log", tags=["administration"])
+def admin_log(limit: int = Query(200, ge=1, le=500), user: dict = Depends(require_admin)):
+    """What the administrators did, newest first: when, who, what and to what."""
+    return {"entries": users.admin_log(limit)}
 
 
 @app.get("/api/admin/services", tags=["administration"])
@@ -887,14 +921,16 @@ def admin_edit_service(service_id: str, form: ServiceEdit, user: dict = Depends(
         users.save_edit("service", service_id, changed, user["user_id"])
     else:
         users.drop_edit("service", service_id)
+    audit(user, "service.edit" if changed else "service.undo", svc["name"], changed)
     reload_campus()
     return _admin_service(_service_by_id(service_id))
 
 
 @app.delete("/api/admin/services/{service_id}/edit", tags=["administration"])
 def admin_undo_service(service_id: str, user: dict = Depends(require_admin)):
-    _service_by_id(service_id)
+    svc = _service_by_id(service_id)
     users.drop_edit("service", service_id)
+    audit(user, "service.undo", svc["name"])
     reload_campus()
     return _admin_service(_service_by_id(service_id))
 
@@ -914,6 +950,7 @@ def admin_resolve_report(report_id: int, resolved: bool = Body(True, embed=True)
     row = users.resolve_report(report_id, user["user_id"], resolved, " ".join(reply.split()))
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    audit(user, "report.done" if resolved else "report.reopen", f"#{report_id} {row['label']}", row.get("reply"))
     return row
 
 
@@ -925,13 +962,16 @@ def admin_report_to_developer(report_id: int, developer: bool = Body(True, embed
     row = users.hand_to_developer(report_id, user["user_id"], developer)
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    audit(user, "report.developer" if developer else "report.back", f"#{report_id} {row['label']}")
     return row
 
 
 @app.delete("/api/admin/reports/{report_id}", tags=["administration"])
 def admin_delete_report(report_id: int, user: dict = Depends(require_admin)):
-    if not users.delete_report(report_id):
+    row = users.report(report_id)
+    if not row or not users.delete_report(report_id):
         raise HTTPException(status_code=404, detail=i18n.t("There is no such report."))
+    audit(user, "report.delete", f"#{report_id} {row['label']}", row["comment"])
     return {"ok": True}
 
 
@@ -1157,6 +1197,7 @@ def add_event(form: EventForm, user: dict = Depends(require_admin)):
     """An administrator adds an event, so the list of US19 has real ones in it."""
     fields, room = _event_fields(form)
     row = users.add_event(fields, room, user["user_id"])
+    audit(user, "event.add", fields["title"])
     _events_changed()
     return _event_out(row)
 
@@ -1174,6 +1215,7 @@ def edit_event(event_id: str, form: EventForm, user: dict = Depends(require_admi
         row = users.update_event(number, fields, room)
     if not row:
         raise HTTPException(status_code=404, detail=i18n.t("That event isn't there any more."))
+    audit(user, "event.edit", row.get("title") or fields["title"])
     _events_changed()
     return _event_out(row)
 
@@ -1182,6 +1224,7 @@ def edit_event(event_id: str, form: EventForm, user: dict = Depends(require_admi
 def delete_event(event_id: str, user: dict = Depends(require_admin)):
     if not users.delete_event(_added_id(event_id)):
         raise HTTPException(status_code=404, detail=i18n.t("That event isn't there any more."))
+    audit(user, "event.delete", event_id)
     _events_changed()
     return {"ok": True}
 
@@ -1206,6 +1249,7 @@ def uncorrect_event(event_id: str, user: dict = Depends(require_admin)):
     """Drop a correction: the event takes SDU Life's place and times again, now."""
     if not users.uncorrect_event(_event_id(event_id)):
         raise HTTPException(status_code=404, detail=i18n.t("That event has no correction to undo."))
+    audit(user, "event.undo", event_id)
     _sync_sdulife(force=True)
     _events_changed()
     return {"ok": True}

@@ -330,7 +330,7 @@ def test_every_inline_script_of_every_page_in_every_language_is_allowed_and_no_o
     is one the policy allows, and an injected one would not be."""
     import base64, hashlib, re
     from app.i18n import LANGS
-    policy = main.CONTENT_SECURITY_POLICY
+    policy = main.content_security_policy()
     script_src = next(d for d in policy.split("; ") if d.startswith("script-src "))
     assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
     c = TestClient(app)
@@ -355,5 +355,36 @@ def test_the_fonts_are_the_sites_own_and_nothing_loads_from_google():
     for name in set(re.findall(r"/static/fonts/(onest-[a-z-]+\.woff2)", css)):
         assert (static / "fonts" / name).read_bytes()[:4] == b"wOF2", name
     assert "cyrillic-ext" in css                                      # the Kazakh letters
-    policy = main.CONTENT_SECURITY_POLICY
+    policy = main.content_security_policy()
     assert "font-src 'self'" in policy and "googleapis" not in policy
+
+
+# ------------------------------------------------------------------ 6. what the administrators did
+def test_every_administrators_change_is_in_the_log_with_who_and_what(monkeypatch):
+    admin_email = "240170001@sdu.edu.kz"
+    monkeypatch.setattr(main, "ADMINS", {admin_email})
+    admin = _account(admin_email)
+    student = _account("240109998@sdu.edu.kz")
+    with users._connect() as conn:
+        conn.execute("DELETE FROM admin_log")
+    room = admin.get("/api/admin/rooms").json()["rooms"][0]
+    admin.put(f"/api/admin/rooms/{room['code']}", json={"name": "Logged room", "purpose": room["purpose"] or "",
+                                                       "type": room["type"]})
+    admin.delete(f"/api/admin/rooms/{room['code']}/edit")
+    student.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "Wrong floor."})
+    rid = admin.get("/api/admin/reports").json()["reports"][0]["report_id"]
+    admin.post(f"/api/admin/reports/{rid}/developer", json={"developer": True})
+    admin.post(f"/api/admin/reports/{rid}/resolve", json={"resolved": True, "reply": "Moved it."})
+    admin.delete(f"/api/admin/reports/{rid}")
+    entries = admin.get("/api/admin/log").json()["entries"]
+    assert [e["action"] for e in entries] == ["report.delete", "report.done", "report.developer",
+                                              "room.undo", "room.edit"]          # newest first
+    assert all(e["email"] == admin_email for e in entries)
+    assert entries[4]["target"] == room["code"] and entries[4]["detail"] == "name"
+    assert entries[1]["detail"] == "Moved it." and entries[0]["target"] == f"#{rid} F204"
+    # only administrators read it, and it outlives the account
+    assert student.get("/api/admin/log").status_code == 403
+    admin.post("/api/profile/delete", json={"password": PASSWORD})
+    assert users.admin_log()[0]["email"] == admin_email
+    with users._connect() as conn:
+        conn.execute("DELETE FROM admin_log")

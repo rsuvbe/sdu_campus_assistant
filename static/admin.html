@@ -15,7 +15,7 @@
 <link rel="preload" href="/static/fonts/onest-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fonts/onest.css?v=1">
 <link rel="stylesheet" href="/static/styles.css?v=115">
-<link rel="stylesheet" href="/static/auth.css?v=77">
+<link rel="stylesheet" href="/static/auth.css?v=78">
 </head>
 <body class="profile-body">
 
@@ -61,6 +61,7 @@
       <button type="button" class="chip" role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Reports<span class="adm-count" id="adm-open"></span></button>
       <button type="button" class="chip" role="tab" id="tab-rooms" aria-controls="panel-rooms" aria-selected="false">Rooms</button>
       <button type="button" class="chip" role="tab" id="tab-services" aria-controls="panel-services" aria-selected="false">Services and hours</button>
+      <button type="button" class="chip" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">History</button>
     </div>
     <p class="form-error" id="adm-error" role="alert" hidden></p>
 
@@ -83,6 +84,11 @@
 
     <div class="adm-panel" role="tabpanel" id="panel-services" aria-labelledby="tab-services" hidden>
       <ul class="adm-list" id="sv-list"></ul>
+    </div>
+
+    <div class="adm-panel" role="tabpanel" id="panel-log" aria-labelledby="tab-log" hidden>
+      <p class="dir-intro">What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.</p>
+      <ol class="adm-log" id="log-list"></ol>
     </div>
   </section>
 </main>
@@ -144,6 +150,6 @@
 </dialog>
 <script src="/static/i18n.js?v=1"></script>
 <script src="/static/theme.js?v=8"></script>
-<script src="/static/admin.js?v=4"></script>
+<script src="/static/admin.js?v=6"></script>
 </body>
 </html>

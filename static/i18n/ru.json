@@ -223,7 +223,9 @@
   "Your timetable, favourites and search history are deleted with it. Reports you sent stay for the administrators, without your name. This can't be undone.": "Вместе с ним удалятся расписание, избранное и история поиска. Отправленные вами жалобы останутся у администраторов, но без вашего имени. Это нельзя отменить.",
   "Delete my account…": "Удалить мой аккаунт…",
   "Your password, to confirm": "Ваш пароль для подтверждения",
-  "Delete for good": "Удалить навсегда"
+  "Delete for good": "Удалить навсегда",
+  "History": "История",
+  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Что меняли администраторы, сначала новое: кто, когда и что. Сохраняется даже после удаления аккаунта."
  },
  "script": {
   " · it couldn't be reached just now": " · сейчас недоступен",
@@ -733,7 +735,26 @@
    "{n} ещё открыто"
   ],
   "Confirming your address…": "Подтверждаем адрес…",
-  "This page opens by itself once you confirm, even from your phone.": "Эта страница откроется сама, как только вы подтвердите адрес, даже с телефона."
+  "This page opens by itself once you confirm, even from your phone.": "Эта страница откроется сама, как только вы подтвердите адрес, даже с телефона.",
+  "corrected the room": "исправил(а) аудиторию",
+  "put the room back as it was": "вернул(а) аудиторию как было",
+  "corrected the service": "исправил(а) сервис",
+  "put the service back as it was": "вернул(а) сервис как было",
+  "marked the report done": "отметил(а) жалобу рассмотренной",
+  "opened the report again": "снова открыл(а) жалобу",
+  "handed the report to the developer": "передал(а) жалобу разработчику",
+  "took the report back": "вернул(а) жалобу",
+  "deleted the report": "удалил(а) жалобу",
+  "added the event": "добавил(а) событие",
+  "changed the event": "изменил(а) событие",
+  "deleted the event": "удалил(а) событие",
+  "dropped the event's correction": "отменил(а) правку события",
+  "Nothing has been changed yet.": "Пока ничего не меняли.",
+  "Name": "Название",
+  "Purpose": "Назначение",
+  "Kind of room": "Тип помещения",
+  "Note": "Примечание",
+  "Changed: {list}": "Изменено: {list}"
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",

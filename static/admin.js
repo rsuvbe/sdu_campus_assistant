@@ -51,6 +51,7 @@ function showTab(name) {
     $(`#${tab.getAttribute("aria-controls")}`).hidden = !on;
   });
   history.replaceState(null, "", `#${name}`);
+  if (name === "log") loadLog();       // always the latest, it changes with every save
 }
 
 /* ------------------------------------------------------------ reports (US27) */
@@ -162,6 +163,43 @@ async function fixReported(spec) {
     const room = admin.rooms.find((r) => r.code === id);
     if (room) openRoom(room);
   }
+}
+
+/* ------------------------------------------------------------ history */
+const ACTIONS = {
+  "room.edit": () => t("corrected the room"), "room.undo": () => t("put the room back as it was"),
+  "service.edit": () => t("corrected the service"), "service.undo": () => t("put the service back as it was"),
+  "report.done": () => t("marked the report done"), "report.reopen": () => t("opened the report again"),
+  "report.developer": () => t("handed the report to the developer"), "report.back": () => t("took the report back"),
+  "report.delete": () => t("deleted the report"),
+  "event.add": () => t("added the event"), "event.edit": () => t("changed the event"),
+  "event.delete": () => t("deleted the event"), "event.undo": () => t("dropped the event's correction"),
+};
+
+// a correction's detail is the names of the fields it changed, as the forms call them
+const FIELD_NAMES = { name: () => t("Name"), purpose: () => t("Purpose"), type: () => t("Kind of room"),
+                      notes: () => t("Note"), room_id: () => t("Room"), hours: () => t("Opening hours") };
+function logDetail(e) {
+  if (!e.detail) return "";
+  if (!/\.edit$/.test(e.action) || e.action === "event.edit") return e.detail;
+  return t("Changed: {list}", { list: e.detail.split(", ").map((f) => (FIELD_NAMES[f] || (() => f))()).join(", ") });
+}
+
+async function loadLog() {
+  try {
+    const { entries } = await call("/api/admin/log");
+    const list = $("#log-list");
+    if (!entries.length) {
+      list.innerHTML = `<li class="adm-empty">${esc(t("Nothing has been changed yet."))}</li>`;
+      return;
+    }
+    list.innerHTML = entries.map((e) => `<li class="adm-log-row">
+        <p class="adm-log-what"><b>${esc(e.email)}</b> ${esc((ACTIONS[e.action] || (() => e.action))())} <span class="adm-tag">${esc(e.target)}</span></p>
+        ${e.detail ? `<p class="adm-log-detail">${esc(logDetail(e))}</p>` : ""}
+        <p class="adm-meta">${esc(when(e.at))}</p>
+      </li>`).join("");
+    pageError(null);
+  } catch (err) { pageError(err); }
 }
 
 /* ------------------------------------------------------------ rooms (US26) */
@@ -387,7 +425,7 @@ function setup() {
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   const start = location.hash.slice(1);
-  showTab(["reports", "rooms", "services"].includes(start) ? start : "reports");
+  showTab(["reports", "rooms", "services", "log"].includes(start) ? start : "reports");
   loadReports();
   loadRooms();
   loadServices();

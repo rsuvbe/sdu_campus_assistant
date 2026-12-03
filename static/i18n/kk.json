@@ -223,7 +223,9 @@
   "Your timetable, favourites and search history are deleted with it. Reports you sent stay for the administrators, without your name. This can't be undone.": "Онымен бірге сабақ кестесі, таңдаулылар және іздеу тарихы жойылады. Жіберген хабарламаларыңыз әкімшілерде қалады, бірақ атыңызсыз. Мұны қайтару мүмкін емес.",
   "Delete my account…": "Аккаунтымды жою…",
   "Your password, to confirm": "Растау үшін құпиясөзіңіз",
-  "Delete for good": "Біржола жою"
+  "Delete for good": "Біржола жою",
+  "History": "Тарих",
+  "What the administrators changed, newest first: who, when and what. Kept even after an account is deleted.": "Әкімшілер не өзгерткені, жаңасы бірінші: кім, қашан және не. Аккаунт жойылса да сақталады."
  },
  "script": {
   " · it couldn't be reached just now": " · қазір қолжетімсіз",
@@ -689,7 +691,26 @@
   "All done": "Барлығы қаралды",
   "{n} still open": "{n} әлі ашық",
   "Confirming your address…": "Мекенжай расталуда…",
-  "This page opens by itself once you confirm, even from your phone.": "Растағаныңыз бойда бұл бет өзі ашылады, телефоннан болса да."
+  "This page opens by itself once you confirm, even from your phone.": "Растағаныңыз бойда бұл бет өзі ашылады, телефоннан болса да.",
+  "corrected the room": "аудиторияны түзетті",
+  "put the room back as it was": "аудиторияны бұрынғы қалпына қайтарды",
+  "corrected the service": "қызметті түзетті",
+  "put the service back as it was": "қызметті бұрынғы қалпына қайтарды",
+  "marked the report done": "хабарламаны орындалды деп белгіледі",
+  "opened the report again": "хабарламаны қайта ашты",
+  "handed the report to the developer": "хабарламаны әзірлеушіге берді",
+  "took the report back": "хабарламаны қайтарды",
+  "deleted the report": "хабарламаны жойды",
+  "added the event": "іс-шара қосты",
+  "changed the event": "іс-шараны өзгертті",
+  "deleted the event": "іс-шараны жойды",
+  "dropped the event's correction": "іс-шара түзетуін алып тастады",
+  "Nothing has been changed yet.": "Әзірге ештеңе өзгертілмеді.",
+  "Name": "Атауы",
+  "Purpose": "Мақсаты",
+  "Kind of room": "Бөлме түрі",
+  "Note": "Ескертпе",
+  "Changed: {list}": "Өзгертілді: {list}"
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",
