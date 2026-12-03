@@ -218,7 +218,12 @@
   "where it is; empty if it has no one room": "где он находится; пусто, если у него нет одной аудитории",
   "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Неверные места, о которых сообщили из ответов. Исправьте аудиторию или сервис и отметьте жалобу обработанной. Если форма не может это исправить (аудитория на другом этаже или в другом месте), передайте жалобу разработчику: она останется открытой, пока не исправят план.",
   "Your reports": "Ваши жалобы",
-  "The wrong locations you reported from the answers, and what the administrators did about them.": "Неверные места, о которых вы сообщили из ответов, и что с ними сделали администраторы."
+  "The wrong locations you reported from the answers, and what the administrators did about them.": "Неверные места, о которых вы сообщили из ответов, и что с ними сделали администраторы.",
+  "Delete your account": "Удалить аккаунт",
+  "Your timetable, favourites and search history are deleted with it. Reports you sent stay for the administrators, without your name. This can't be undone.": "Вместе с ним удалятся расписание, избранное и история поиска. Отправленные вами жалобы останутся у администраторов, но без вашего имени. Это нельзя отменить.",
+  "Delete my account…": "Удалить мой аккаунт…",
+  "Your password, to confirm": "Ваш пароль для подтверждения",
+  "Delete for good": "Удалить навсегда"
  },
  "script": {
   " · it couldn't be reached just now": " · сейчас недоступен",
@@ -1303,6 +1308,8 @@
   "Almost there: we sent a link to {email}. Open it to finish creating your account; it works for {n} hours. No letter? Check the spam folder.": "Почти готово: мы отправили ссылку на {email}. Откройте её, чтобы завершить создание аккаунта; она действует {n} часа. Нет письма? Проверьте папку «Спам».",
   "Confirm your address first: we sent a link to {email}. Open it and you're in. No letter? Check the spam folder.": "Сначала подтвердите адрес: мы отправили ссылку на {email}. Откройте её, и вы войдёте. Нет письма? Проверьте папку «Спам».",
   "Too many attempts. Wait {n} minutes and try again.": "Слишком много попыток. Подождите {n} минут и попробуйте снова.",
-  "This page stopped waiting. Sign in once your address is confirmed.": "Эта страница перестала ждать. Войдите, когда подтвердите адрес."
+  "This page stopped waiting. Sign in once your address is confirmed.": "Эта страница перестала ждать. Войдите, когда подтвердите адрес.",
+  "Your account is deleted.": "Ваш аккаунт удалён.",
+  "That isn't your password. Nothing was deleted.": "Это не ваш пароль. Ничего не удалено."
  }
 }

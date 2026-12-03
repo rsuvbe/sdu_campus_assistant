@@ -246,6 +246,51 @@ async function submit(event) {
 }
 
 $("#pw-form").addEventListener("submit", submit);
+
+/* ------------------------------------------------------------ delete the account */
+// Two steps: the button opens a password field, and only "Delete for good" with
+// the right password deletes. Afterwards the browser goes to the sign-in page.
+function deleteError(message) {
+  const box = $("#del-error");
+  box.textContent = message || "";
+  box.hidden = !message;
+  $("#field-delete_password").classList.toggle("bad", Boolean(message));
+}
+$("#del-open").addEventListener("click", () => {
+  $("#del-open").hidden = true;
+  $("#del-confirm").hidden = false;
+  $("#delete_password").focus();
+});
+$("#del-cancel").addEventListener("click", () => {
+  $("#del-confirm").hidden = true;
+  $("#del-open").hidden = false;
+  $("#delete_password").value = "";
+  deleteError(null);
+  $("#del-open").focus();
+});
+$("#del-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const password = $("#delete_password").value;
+  if (!password) { deleteError(t("Enter your password.")); $("#delete_password").focus(); return; }
+  const button = $("#del-submit");
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/profile/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                     body: JSON.stringify({ password }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      try { sessionStorage.removeItem("sdu-visit"); } catch { /* storage off */ }
+      location.replace("/login");
+      return;
+    }
+    const d = data.detail;
+    deleteError(typeof d === "string" ? d : d?.message || t("Something went wrong. Try again."));
+    $("#delete_password").select();
+  } catch (err) {
+    deleteError(t("Couldn't reach the server ({error}).", { error: err.message }));
+  }
+  button.disabled = false;
+});
 $("#new_password").addEventListener("input", checkRules);
 document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
   const input = $(`#${b.dataset.toggle}`);

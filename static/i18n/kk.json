@@ -218,7 +218,12 @@
   "where it is; empty if it has no one room": "қай жерде; бір бөлмесі болмаса, бос қалдырыңыз",
   "Wrong locations people reported from the answers. Correct the room or service, then mark the report done. When the form can't fix it (a room on another floor or in another place), hand the report to the developer: it stays open until the plan is corrected.": "Адамдар жауаптардан хабарлаған қате орындар. Аудиторияны немесе қызметті түзетіп, хабарламаны орындалды деп белгілеңіз. Форма түзете алмаса (аудитория басқа қабатта не басқа жерде), хабарламаны әзірлеушіге беріңіз: жоспар түзетілгенше ол ашық тұрады.",
   "Your reports": "Сіздің хабарламаларыңыз",
-  "The wrong locations you reported from the answers, and what the administrators did about them.": "Жауаптардан хабарлаған қате орындарыңыз және әкімшілер олармен не істегені."
+  "The wrong locations you reported from the answers, and what the administrators did about them.": "Жауаптардан хабарлаған қате орындарыңыз және әкімшілер олармен не істегені.",
+  "Delete your account": "Аккаунтты жою",
+  "Your timetable, favourites and search history are deleted with it. Reports you sent stay for the administrators, without your name. This can't be undone.": "Онымен бірге сабақ кестесі, таңдаулылар және іздеу тарихы жойылады. Жіберген хабарламаларыңыз әкімшілерде қалады, бірақ атыңызсыз. Мұны қайтару мүмкін емес.",
+  "Delete my account…": "Аккаунтымды жою…",
+  "Your password, to confirm": "Растау үшін құпиясөзіңіз",
+  "Delete for good": "Біржола жою"
  },
  "script": {
   " · it couldn't be reached just now": " · қазір қолжетімсіз",
@@ -1211,6 +1216,8 @@
   "Almost there: we sent a link to {email}. Open it to finish creating your account; it works for {n} hours. No letter? Check the spam folder.": "Аз қалды: {email} мекенжайына сілтеме жібердік. Аккаунтты жасауды аяқтау үшін оны ашыңыз; ол {n} сағат жарамды. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
   "Confirm your address first: we sent a link to {email}. Open it and you're in. No letter? Check the spam folder.": "Алдымен мекенжайыңызды растаңыз: {email} мекенжайына сілтеме жібердік. Оны ашсаңыз, кіресіз. Хат жоқ па? «Спам» қалтасын тексеріңіз.",
   "Too many attempts. Wait {n} minutes and try again.": "Әрекет тым көп. {n} минут күтіп, қайталап көріңіз.",
-  "This page stopped waiting. Sign in once your address is confirmed.": "Бұл бет күтуді тоқтатты. Мекенжайды растағаннан кейін кіріңіз."
+  "This page stopped waiting. Sign in once your address is confirmed.": "Бұл бет күтуді тоқтатты. Мекенжайды растағаннан кейін кіріңіз.",
+  "Your account is deleted.": "Аккаунтыңыз жойылды.",
+  "That isn't your password. Nothing was deleted.": "Бұл сіздің құпиясөзіңіз емес. Ештеңе жойылмады."
  }
 }

@@ -265,3 +265,57 @@ def test_signing_in_before_confirming_waits_too(letters):
     assert detail["confirm"] and detail["wait"]
     TestClient(app).post("/api/auth/verify", json={"token": _token(letters[-1][1])})
     assert c.post("/api/auth/wait", json={"token": detail["wait"]}).json()["user"]["email"] == OWNER
+
+
+# ------------------------------------------------------------------ 4. deleting your own account
+def test_an_account_can_be_deleted_by_its_owner_with_the_password(student_with_things):
+    c, user = student_with_things
+    with users._connect() as conn:                                       # there is something to delete
+        for table in ("sessions", "classes", "favourites", "search_history"):
+            n = conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE user_id = ?", (user["user_id"],)).fetchone()["n"]
+            assert n > 0, table
+    res = c.post("/api/profile/delete", json={"password": "Wrong#2026x"})
+    assert res.status_code == 400 and res.json()["detail"]["field"] == "delete_password"
+    assert c.get("/api/auth/me").status_code == 200                       # nothing happened
+    res = c.post("/api/profile/delete", json={"password": PASSWORD})
+    assert res.status_code == 200 and res.json()["ok"]
+    assert c.get("/api/auth/me").status_code == 401                       # signed out
+    assert TestClient(app).post("/api/auth/login", json={"email": user["email"], "password": PASSWORD}).status_code == 400
+    with users._connect() as conn:
+        for table in ("sessions", "classes", "favourites", "search_history"):
+            n = conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE user_id = ?", (user["user_id"],)).fetchone()["n"]
+            assert n == 0, table
+        report = conn.execute("SELECT user_id, comment FROM location_reports WHERE comment = 'Left behind.'").fetchone()
+    assert report["user_id"] is None                                     # the report stays, nameless
+    # the address is free again
+    again = TestClient(app).post("/api/auth/register", json={"email": user["email"], "password": PASSWORD,
+                                                            "full_name": "Test Student"})
+    assert again.status_code == 200
+    with users._connect() as conn:
+        conn.execute("DELETE FROM location_reports WHERE comment = 'Left behind.'")
+
+
+def test_a_visitor_or_a_stranger_deletes_nothing():
+    v = TestClient(app)
+    v.post("/api/auth/guest")
+    assert v.post("/api/profile/delete", json={"password": PASSWORD}).status_code == 403
+    assert TestClient(app).post("/api/profile/delete", json={"password": PASSWORD}).status_code == 401
+
+
+def test_guessing_the_password_through_delete_is_limited(limits):
+    c = _account("240109996@sdu.edu.kz")
+    for _ in range(limits["login:email"][0]):
+        c.post("/api/profile/delete", json={"password": "Wrong#2026x"})
+    assert c.post("/api/profile/delete", json={"password": PASSWORD}).status_code == 429
+    assert c.get("/api/auth/me").status_code == 200
+
+
+@pytest.fixture()
+def student_with_things():
+    c = _account("240109997@sdu.edu.kz")
+    user = c.get("/api/auth/me").json()["user"]
+    c.post("/api/schedule", json={"subject": "Calculus", "day": 0, "start": "09:00", "end": "09:50", "room": "F204"})
+    c.put("/api/favourites/F204")
+    c.get("/api/search", params={"q": "F204"})
+    c.post("/api/reports", json={"kind": "room", "target": "F204", "comment": "Left behind."})
+    return c, user

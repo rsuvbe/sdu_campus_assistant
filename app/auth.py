@@ -748,6 +748,14 @@ class UserStore:
             raise Unconfirmed(self._public(row))
         return self._public(row)
 
+    # ------------------------------------------------------ deleting an account
+    def delete_account(self, user_id: int) -> None:
+        """The account and everything that is only its own (sessions, timetable,
+        favourites, history, links) go; what others use stays without its name:
+        its reports, its corrections, the events it added (ON DELETE SET NULL)."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM users WHERE user_id = ?", (user_id,))
+
     # ------------------------------------------------------ password change
     def change_password(self, user_id: int, current: str, new: str,
                         keep_token: str | None = None) -> dict:

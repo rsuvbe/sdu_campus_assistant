@@ -505,12 +505,13 @@ a.btn-go { text-decoration: none; }
     grid-template-columns: 380px minmax(0, 1fr); justify-content: stretch;
     column-gap: var(--s8); row-gap: var(--s6);
   }
-  #member .id-card { grid-column: 1; grid-row: 1 / span 4; align-self: start; position: sticky; top: 92px; }
+  #member .id-card { grid-column: 1; grid-row: 1 / span 5; align-self: start; position: sticky; top: 92px; }
   #member > section:not(.id-card) { grid-column: 2; }
   #member #timetable { order: 1; }
   #member #admin-link { order: 2; }
   #member #my-reports { order: 3; }
   #member .pw-card { order: 4; }
+  #member #delete-account { order: 5; }
   .tt-card, .pw-card { padding: var(--s8); }
   .section-title { font-size: var(--t-28); letter-spacing: -0.03em; }
   .tt-glance { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
@@ -558,6 +559,7 @@ a.btn-go { text-decoration: none; }
   .tt-body { grid-template-columns: minmax(0, 1fr); }
   .tt-card { order: 1; }       /* in daily use, unlike the password */
   .pw-card { order: 2; }
+  #delete-account { order: 3; }
 }
 @media (max-width: 639px) {
   .on-photo .theme-label { display: none; }
@@ -680,3 +682,11 @@ a.btn-go { text-decoration: none; }
 .mr-comment, .mr-reply { margin: 0; font-size: var(--t-14); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .mr-reply .field-label { margin-right: 4px; }
 .mr-meta { margin: 0; font-size: var(--t-13); color: var(--ink-3); }
+
+/* ---------------------------------------------------------------- deleting the account */
+.delete-card .btn-line.danger { color: var(--alarm); border-color: color-mix(in srgb, var(--alarm) 45%, var(--line-2)); min-height: 44px; }
+.delete-card .btn-go.danger { background: var(--alarm); border-color: var(--alarm); color: #fff; }
+.delete-card #del-confirm { display: grid; gap: var(--s3); }
+.delete-card #del-confirm[hidden] { display: none; }
+.del-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.del-row button { min-height: 44px; }

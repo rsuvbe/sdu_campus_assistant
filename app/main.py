@@ -475,6 +475,25 @@ def change_password(request: Request, current_password: str = Body("", embed=Tru
     return {"ok": True, "message": i18n.t("Your password is changed. Other devices have been signed out.")}
 
 
+@app.post("/api/profile/delete", tags=["accounts"])
+def delete_account(request: Request, response: Response, password: str = Body("", embed=True),
+                   user: dict = Depends(require_account)):
+    """Delete your own account, for good, with your password. Your timetable,
+    favourites and history go with it; reports you sent stay, without your name.
+    A wrong password counts against the same limit as signing in."""
+    by_address = ("login:email", user["email"])
+    check_limits(by_address, ("login:ip", client_ip(request)))
+    try:
+        users.authenticate(user["email"], password)
+    except AuthError:
+        record_hits(by_address, ("login:ip", client_ip(request)))
+        raise HTTPException(status_code=400, detail={"field": "delete_password", "message": i18n.t(
+            "That isn't your password. Nothing was deleted.")})
+    users.delete_account(user["user_id"])
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True, "message": i18n.t("Your account is deleted.")}
+
+
 @app.post("/api/auth/guest", tags=["accounts"])
 def guest(response: Response):
     """Come in as a visitor, without an account.
