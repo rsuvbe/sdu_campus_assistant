@@ -1,0 +1,225 @@
+/* The finish: depth and motion over the site's own look (styles.css, auth.css).
+   Loaded last on every page. Nothing here changes a layout: it softens edges
+   into shadows, gives the controls a response to the hand, lets pages and
+   floors change smoothly, and draws the map with a little more light. Every
+   colour comes from the theme's own variables, so the four themes keep working,
+   and everything that moves stands still under prefers-reduced-motion. */
+
+/* ---------------------------------------------------------------- depth */
+:root {
+  --shade: color-mix(in srgb, var(--navy-deep, #22264A) 100%, transparent);
+  --sh-1: 0 1px 2px color-mix(in srgb, var(--shade) 8%, transparent),
+          0 1px 1px color-mix(in srgb, var(--shade) 4%, transparent);
+  --sh-2: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent),
+          0 4px 12px -2px color-mix(in srgb, var(--shade) 9%, transparent),
+          0 16px 32px -12px color-mix(in srgb, var(--shade) 14%, transparent);
+  --sh-3: 0 2px 4px color-mix(in srgb, var(--shade) 8%, transparent),
+          0 12px 28px -6px color-mix(in srgb, var(--shade) 20%, transparent),
+          0 30px 60px -20px color-mix(in srgb, var(--shade) 22%, transparent);
+  --glass: color-mix(in srgb, var(--stock) 78%, transparent);
+  --spring: cubic-bezier(.34, 1.4, .64, 1);
+  --soft: cubic-bezier(.22, 1, .36, 1);
+}
+:root[data-theme="dark"] {
+  --shade: #000;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --shade: #000; } }
+
+/* cards lift off the page instead of being drawn round with a line */
+.card, .pass-card, .issue-card, .tt-card, .pw-card, .id-card, .sch-remind, .sch-scroll, .sch-next {
+  box-shadow: var(--sh-2);
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.card, .pass-card, .issue-card { border-radius: 16px; }
+
+/* ---------------------------------------------------------------- the controls */
+.btn-go {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14),
+              0 1px 2px color-mix(in srgb, var(--shade) 20%, transparent),
+              0 6px 16px -6px color-mix(in srgb, var(--action) 70%, transparent);
+  transition: background-color var(--fast) var(--ease), transform 220ms var(--spring),
+              box-shadow 220ms var(--soft);
+}
+.btn-go:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16),
+              0 2px 4px color-mix(in srgb, var(--shade) 18%, transparent),
+              0 12px 24px -8px color-mix(in srgb, var(--action) 75%, transparent);
+}
+.btn-go:active { transform: translateY(0) scale(.98); transition-duration: 80ms; }
+.composer .btn-go { background-image: none; }
+
+.btn-line { transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease),
+                        box-shadow 220ms var(--soft), transform 220ms var(--spring); }
+.btn-line:hover { box-shadow: var(--sh-1), 0 6px 14px -8px color-mix(in srgb, var(--shade) 30%, transparent); transform: translateY(-1px); }
+.btn-line:active { transform: scale(.98); transition-duration: 80ms; }
+
+.icon-btn, .theme-btn, .tool, .levels button, .blocks button, .chip, .dest, .dir-row, .hit {
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-btn, .theme-btn { transition: background var(--fast) var(--ease), transform 200ms var(--spring), box-shadow 200ms var(--soft); }
+.icon-btn:active, .theme-btn:active, .tool:active { transform: scale(.94); }
+
+/* fields: a soft glow of the theme's colour round the one being typed in */
+.field input, .tt-form input, .tt-form select, .sch-remind-controls select {
+  transition: border-color var(--fast) var(--ease), box-shadow 220ms var(--soft);
+}
+.field-q input { transition: box-shadow 220ms var(--soft), border-color var(--fast) var(--ease); }
+.field-q input:focus {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 0 0 7px color-mix(in srgb, var(--peach) 45%, transparent);
+}
+
+/* "Try" cards and the directory's rows answer the pointer */
+@media (hover: hover) {
+  .dest { transition: border-color var(--fast) var(--ease), transform 240ms var(--spring), box-shadow 240ms var(--soft); }
+  .dest:hover { transform: translateY(-2px); box-shadow: var(--sh-2); border-color: var(--line-2); }
+  .dest:hover .i { transform: translateX(3px); }
+  .dest .i { transition: transform 240ms var(--spring); }
+}
+.dest:active { transform: scale(.985); }
+
+/* ---------------------------------------------------------------- the bar */
+.bar {
+  background-image: linear-gradient(180deg, color-mix(in srgb, #FFFFFF 7%, transparent), transparent 70%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .06), 0 1px 0 color-mix(in srgb, var(--shade) 30%, transparent);
+}
+.bar .mark { box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .35); transition: transform 300ms var(--spring); }
+.brand:hover .mark { transform: rotate(-4deg) scale(1.04); }
+
+/* ---------------------------------------------------------------- the map */
+/* the ground round the buildings: a faint survey grid, so the plan sits on paper */
+.stage {
+  background-image: radial-gradient(color-mix(in srgb, var(--map-wall) 34%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
+}
+.map-bar { border-bottom-color: transparent; box-shadow: 0 1px 0 var(--line), 0 6px 16px -12px color-mix(in srgb, var(--shade) 40%, transparent); position: relative; z-index: 2; }
+
+/* the floors: the chosen one pops in */
+.levels { border-radius: 12px; }
+.levels button { transition: background 200ms var(--soft), color 200ms var(--soft), transform 260ms var(--spring), box-shadow 200ms var(--soft); }
+.levels button[aria-pressed="true"] {
+  box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--navy) 55%, transparent);
+  animation: pop 360ms var(--spring);
+}
+.levels button:active { transform: scale(.92); }
+
+/* the block rail and the zoom float over the map, frosted */
+.blocks, .zoom {
+  border-radius: 14px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: var(--sh-3), inset 0 0 0 1px color-mix(in srgb, var(--line-2) 60%, transparent);
+}
+.blocks button { transition: background 200ms var(--soft), color 200ms var(--soft); }
+.blocks button[aria-current="true"] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.tool { transition: background var(--fast) var(--ease), color var(--fast) var(--ease), transform 180ms var(--spring); }
+
+/* the building stands on the ground (desktops: a shadow under a big plan costs a weak phone frames) */
+@media (min-width: 1024px) and (hover: hover) {
+  .plan .slab { filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--shade) 14%, transparent)); }
+  .plan .room:hover polygon, .plan .room:hover circle { fill: color-mix(in srgb, var(--dest-soft) 70%, var(--map-room)); }
+}
+/* the destination's pin hovers over the plan */
+.plan .target .flag { filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--shade) 35%, transparent)); }
+
+/* another floor fades in where the last one was */
+.canvas.floor-in .plan { animation: floor-in 340ms var(--soft) both; }
+
+/* the answers' sheet on a phone */
+@media (max-width: 767px) {
+  .sheet { box-shadow: 0 -10px 30px -12px color-mix(in srgb, var(--shade) 45%, transparent); }
+  .zoom { border-radius: 14px; }
+}
+
+/* ---------------------------------------------------------------- answers */
+/* the parts of a fresh answer come one after another */
+.answer:not(.loading) .card > * { animation: settle 420ms var(--soft) both; }
+.answer:not(.loading) .card > :nth-child(2) { animation-delay: 40ms; }
+.answer:not(.loading) .card > :nth-child(3) { animation-delay: 80ms; }
+.answer:not(.loading) .card > :nth-child(4) { animation-delay: 120ms; }
+.answer:not(.loading) .card > :nth-child(5) { animation-delay: 160ms; }
+.answer:not(.loading) .card > :nth-child(n+6) { animation-delay: 200ms; }
+.turn.past .answer .card > * { animation: none; }
+/* the way in brief: its signs light up in walking order */
+.answer:not(.loading) .signs li { animation: settle 360ms var(--soft) both; }
+.answer:not(.loading) .signs li:nth-child(2) { animation-delay: 90ms; }
+.answer:not(.loading) .signs li:nth-child(3) { animation-delay: 180ms; }
+.answer:not(.loading) .signs li:nth-child(4) { animation-delay: 270ms; }
+.answer:not(.loading) .signs li:nth-child(n+5) { animation-delay: 360ms; }
+.answer:not(.loading) .signs li.dest-sign { animation-name: settle-pop; }
+.turn.past .signs li { animation: none; }
+
+/* waiting: a light passes along the placeholders instead of a blink */
+.skel {
+  background: linear-gradient(90deg, var(--stock-2) 0%, color-mix(in srgb, var(--stock) 70%, var(--stock-2)) 50%, var(--stock-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+/* the welcome's "Try" cards arrive in a short cascade */
+.destinations li { animation: settle 420ms var(--soft) both; }
+.destinations li:nth-child(2) { animation-delay: 40ms; }
+.destinations li:nth-child(3) { animation-delay: 80ms; }
+.destinations li:nth-child(4) { animation-delay: 120ms; }
+.destinations li:nth-child(5) { animation-delay: 160ms; }
+.destinations li:nth-child(6) { animation-delay: 200ms; }
+.destinations li:nth-child(n+7) { animation-delay: 240ms; }
+
+/* a quiet scrollbar in the answers' panel */
+.thread { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent) transparent; }
+
+/* ---------------------------------------------------------------- sign-in */
+/* the switch: a card slides under the chosen side */
+@supports selector(:has(a)) {
+  .auth-tabs { position: relative; }
+  .auth-tabs::before {
+    content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 4.5px);
+    border-radius: 8px; background: var(--stock); box-shadow: var(--sh-1), 0 0 0 1px var(--line-2);
+    transition: transform 380ms var(--spring);
+  }
+  .auth-tabs:has(#tab-register[aria-selected="true"])::before { transform: translateX(calc(100% + 3px)); }
+  .auth-tabs button { position: relative; z-index: 1; }
+  .auth-tabs button[aria-selected="true"] { background: none; box-shadow: none; }
+}
+/* the side with the forms: soft light of the two SDU colours over the survey grid */
+.auth-panel {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(42rem 32rem at 105% -8%, color-mix(in srgb, var(--peach) 18%, transparent), transparent 62%),
+    radial-gradient(40rem 34rem at -12% 108%, color-mix(in srgb, var(--navy) 14%, transparent), transparent 62%),
+    radial-gradient(color-mix(in srgb, var(--ink-3) 22%, transparent) 1px, transparent 1.2px);
+  background-size: auto, auto, 22px 22px;
+  background-attachment: fixed, fixed, scroll;
+}
+.auth-stack > * { animation: settle 520ms var(--soft) both; }
+.auth-stack > :nth-child(2) { animation-delay: 90ms; }
+/* the line on the photo rises in, then what it says */
+.entrance-line { animation: settle 700ms var(--soft) 200ms both; }
+.entrance-more { animation: settle 700ms var(--soft) 340ms both; }
+/* the photo keeps breathing, very slowly */
+.entrance-photo { animation: arrive 1400ms var(--ease) both, drift 40s ease-in-out 1.4s infinite alternate; }
+
+/* ---------------------------------------------------------------- between pages */
+/* moving from page to page (map, timetable, profile) cross-fades instead of flashing white */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 160ms var(--soft) both page-out; }
+::view-transition-new(root) { animation: 280ms var(--soft) both page-in; }
+
+/* ---------------------------------------------------------------- motion */
+@keyframes settle { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes settle-pop { 0% { opacity: 0; transform: scale(.85); } 60% { opacity: 1; transform: scale(1.04); } 100% { transform: none; } }
+@keyframes pop { 0% { transform: scale(.88); } 100% { transform: none; } }
+@keyframes floor-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.06) translate(-1%, -1%); } }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-go:hover, .btn-line:hover, .dest:hover { transform: none; }
+  .entrance-photo { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

@@ -1503,12 +1503,22 @@ function openFloor(number, { focus = null, clearResult = false } = {}) {
   // every floor is drawn in the same frame, with the campus round it: another
   // floor takes the place of this one under the same view, nothing moves
   if (changed) drawFloor(floor);
+  if (changed && state.shown) fadeInFloor();
   if (!state.shown) fitView(false);   // the first floor shown opens on the whole campus
   renderControls();
   paintResult();
   hideStageMsg();
   if (focus) requestAnimationFrame(() => focusRoom(focus, true));
   else updateDetail();
+}
+
+/* another floor fades in where the last one was (finish.css) */
+function fadeInFloor() {
+  const canvas = $(".canvas");
+  if (!canvas) return;
+  canvas.classList.remove("floor-in");
+  void canvas.offsetWidth;
+  canvas.classList.add("floor-in");
 }
 
 function renderControls() {
