@@ -531,6 +531,11 @@ INSERT INTO "room_aliases" VALUES(338,'G-1-G116','mini red hall');
 INSERT INTO "room_aliases" VALUES(339,'G-1-G116','mini-red-hall');
 INSERT INTO "room_aliases" VALUES(340,'G-1-G116','мини ред холл');
 INSERT INTO "room_aliases" VALUES(341,'G-1-G116','мини красный зал');
+INSERT INTO "room_aliases" VALUES(342,'I-1-I112','i112');
+INSERT INTO "room_aliases" VALUES(343,'I-1-I112','freedom experts workshop');
+INSERT INTO "room_aliases" VALUES(344,'I-1-I112','freedom experts');
+INSERT INTO "room_aliases" VALUES(345,'I-1-I112','freedom workshop');
+INSERT INTO "room_aliases" VALUES(346,'I-1-I112','freedom');
 CREATE TABLE rooms (
     room_id             TEXT PRIMARY KEY,
     floor_id            TEXT NOT NULL REFERENCES floors(floor_id) ON DELETE CASCADE,
@@ -782,7 +787,7 @@ INSERT INTO "rooms" VALUES('I-3-I306','I-3','I306','I306','ROOM','ENG','approxim
 INSERT INTO "rooms" VALUES('I-3-I305','I-3','I305','I305','ROOM','ENG','approximated_from_H',587.0,1090.0,NULL,1,NULL,NULL,'Room');
 INSERT INTO "rooms" VALUES('I-3-I304','I-3','I304','I304','ROOM','ENG','approximated_from_H',622.0,1105.0,NULL,1,NULL,NULL,'Room');
 INSERT INTO "rooms" VALUES('I-3-I309','I-3','I309','I309','ROOM','ENG','sketch',263.0,1184.0,NULL,1,NULL,NULL,'Room');
-INSERT INTO "rooms" VALUES('I-1-I110','I-1','I110','I110/I111','HALL','ENG','sketch',293.0,1095.0,NULL,1,NULL,NULL,'Lecture hall');
+INSERT INTO "rooms" VALUES('I-1-I110','I-1','I110','I110/I111','HALL','ENG','sketch',293.0,1138.5,NULL,1,NULL,NULL,'Lecture hall');
 INSERT INTO "rooms" VALUES('I-2-I213','I-2','I213','I213','ROOM','ENG','sketch',283.0,971.5,NULL,1,NULL,NULL,'Room');
 INSERT INTO "rooms" VALUES('I-2-I211','I-2','I211','I211/I212','HALL','ENG','sketch',283.0,1102.5,NULL,1,NULL,NULL,'Lecture hall');
 INSERT INTO "rooms" VALUES('I-3-I312','I-3','I312','I312','ROOM','ENG','sketch',263.0,981.5,NULL,1,NULL,NULL,'Room');
@@ -819,6 +824,7 @@ INSERT INTO "rooms" VALUES('G-1-STAFF-RESTROOM-G','G-1','STAFF-RESTROOM-G','Staf
 INSERT INTO "rooms" VALUES('F-1-TABLE-TENNIS','F-1','TABLE-TENNIS','Table tennis','SPORT','MAIN','fire_plan',195.0,430.0,NULL,1,NULL,NULL,'Sports and games');
 INSERT INTO "rooms" VALUES('F-1-AY-MARKET','F-1','AY-MARKET','Ay Market','SHOP','MAIN','fire_plan',303.0,412.0,NULL,1,NULL,NULL,'Shop');
 INSERT INTO "rooms" VALUES('D-1-ADVISING-DESK','D-1','ADVISING-DESK','Advising Desk','OFFICE','MAIN','fire_plan',381.0,795.0,NULL,1,NULL,NULL,'Office');
+INSERT INTO "rooms" VALUES('I-1-I112','I-1','I112','I112','SPEC','ENG','sketch',293.0,988.5,NULL,1,NULL,NULL,'Freedom Experts Workshop');
 CREATE TABLE service_aliases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service_id TEXT NOT NULL REFERENCES services(service_id) ON DELETE CASCADE,
@@ -1161,7 +1167,7 @@ CREATE INDEX idx_service_hours_service ON service_hours(service_id);
 CREATE UNIQUE INDEX idx_rooms_room_number ON rooms(room_number);
 CREATE INDEX idx_events_starts_at ON events(starts_at);
 DELETE FROM "sqlite_sequence";
-INSERT INTO "sqlite_sequence" VALUES('room_aliases',341);
+INSERT INTO "sqlite_sequence" VALUES('room_aliases',346);
 INSERT INTO "sqlite_sequence" VALUES('service_hours',163);
 INSERT INTO "sqlite_sequence" VALUES('service_aliases',142);
 INSERT INTO "sqlite_sequence" VALUES('building_aliases',58);

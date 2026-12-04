@@ -69,6 +69,9 @@ ROOM_TYPES = {"CLASS": "Classroom", "LAB": "Laboratory room", "HALL": "Lecture h
               "WC": "Restroom", "WC_STAFF": "Restroom, staff only", "OFFICE": "Office",
               "INFO": "Information desk", "WARDROBE": "Wardrobe", "SHOP": "Shop", "ROOM": "Room"}
 
+# What a room's purpose says when it says no more than the room's kind.
+GENERIC_PURPOSES = set(ROOM_TYPES.values()) | {"Sports and games"}
+
 # Words that say nothing about what a room is for. What is left of a question
 # after removing them is matched against each room's purpose and name.
 PURPOSE_STOPWORDS = {
@@ -1706,6 +1709,10 @@ class CampusIndex:
 
         dept = DEPARTMENTS.get(room.get("department") or "")
         rtype = ROOM_TYPES.get(room.get("type") or "")
+        # a room with a purpose of its own says it rather than its kind:
+        # "Freedom Experts Workshop", "Dean's office", not "Specialised room", "Office"
+        if room.get("purpose") and room["purpose"] not in GENERIC_PURPOSES:
+            rtype = room["purpose"]
         hall = barrel_name(room)
         facts = [t("{type} {hall} — one of the round \u201cbarrels\u201d", type=t(rtype), hall=hall)] \
             if hall and rtype else ([t(rtype)] if rtype else [])

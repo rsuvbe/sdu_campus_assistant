@@ -64,7 +64,7 @@ def test_the_west_half_of_block_h_is_not_repeated_in_block_i(code):
 
 # Block I's west side comes from a sketch: one column of rooms against the
 # corridor, north to south, where some pairs of numbers are one lecture hall.
-BLOCK_I_WEST = {1: ["I110"], 2: ["I213", "I211", "I210"], 3: ["I312", "I310", "I309"]}
+BLOCK_I_WEST = {1: ["I112", "I110"], 2: ["I213", "I211", "I210"], 3: ["I312", "I310", "I309"]}
 COMBINED_HALLS = {"I110": "I111", "I211": "I212", "I310": "I311"}
 
 

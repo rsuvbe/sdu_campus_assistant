@@ -186,7 +186,10 @@ OUTLINES = {
     # Block I west side, from a sketch of the floors (Block H sheet pixels, like
     # the rest of Block I): a row of rooms against the corridor's west wall.
     # I110/I111, I211/I212 and I310/I311 are each one lecture hall with two numbers.
-    "I110": [(213, 945), (373, 945), (373, 1245), (213, 1245)],
+    # I112, the Freedom Experts Workshop, is the room at the hall's north end
+    # (like I213 over I211 upstairs), placed from a screenshot marked on 2026-12-04.
+    "I112": [(213, 945), (373, 945), (373, 1032), (213, 1032)],
+    "I110": [(213, 1032), (373, 1032), (373, 1245), (213, 1245)],
     "I213": [(203, 928), (363, 928), (363, 1015), (203, 1015)],
     "I211": [(203, 1015), (363, 1015), (363, 1190), (203, 1190)],
     "I210": [(203, 1190), (363, 1190), (363, 1265), (203, 1265)],
