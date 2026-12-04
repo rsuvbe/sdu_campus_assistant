@@ -218,6 +218,11 @@ input { caret-color: var(--dest); }
   font-size: var(--t-16); font-weight: 700; text-decoration: none; white-space: nowrap;
   transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
+/* no button is ever wider than what holds it: a long label (Russian, Kazakh, a
+   320px phone) goes onto a second line instead of pushing the page sideways */
+.btn-go, .btn-line { max-width: 100%; }
+.btn-go { white-space: normal; text-align: center; line-height: 1.15; }
+.btn-go .i { flex: none; }
 .btn-go .i { width: 18px; height: 18px; stroke-width: 2.4; transition: transform var(--fast) var(--ease); }
 .btn-go:hover { background: var(--action-hi); }
 .btn-go:hover .i { transform: translateX(2px); }
@@ -392,7 +397,7 @@ input { caret-color: var(--dest); }
 .welcome-tip { margin: var(--s1) 0 0; font-size: var(--t-14); color: var(--ink-2); }
 .destinations { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .dest {
-  display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--s3);
+  display: grid; grid-template-columns: 6.25rem minmax(0, 1fr) auto; align-items: center; gap: var(--s3);
   width: 100%; min-height: 52px; padding: 6px 12px 6px 8px;
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--stock); text-align: left;
@@ -405,6 +410,8 @@ input { caret-color: var(--dest); }
   font-size: var(--t-13); font-weight: 700; letter-spacing: .01em; line-height: 1.2;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* a longer tag ("Следующая пара") takes two lines inside its pill, never cut */
+.dest .tag { white-space: normal; overflow-wrap: anywhere; }
 .dest .tag.plain { background: var(--stock-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
 .dest .what { font-size: var(--t-15); font-weight: 500; color: var(--ink); }
 .dest .i { color: var(--ink-3); transition: transform var(--fast) var(--ease), color var(--fast) var(--ease); }
@@ -454,8 +461,9 @@ input { caret-color: var(--dest); }
   font-size: var(--t-14);
 }
 .dir-text { display: grid; min-width: 0; gap: 1px; }
-.dir-row b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dir-row .where { font-size: var(--t-12); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a long name (Russian, Kazakh, a phone) goes onto a second line rather than losing its end */
+.dir-row b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dir-row .where { font-size: var(--t-12); color: var(--ink-3); overflow-wrap: anywhere; }
 .dir-row .state { margin-left: auto; flex: none; font-size: var(--t-13); color: var(--ink-2); white-space: nowrap; }
 .dir-row.open .state { color: var(--exit); font-weight: 600; }
 .dir-row.closed b { color: var(--ink-2); font-weight: 500; }
@@ -1141,9 +1149,9 @@ a.dir-row { color: inherit; text-decoration: none; }
   .bar #signout { width: 40px; padding: 0; }
   .card-id { grid-template-columns: 96px minmax(0, 1fr); gap: var(--s3); padding: var(--s3); }
   .route, .listing-head { padding: var(--s4) var(--s3); }
-  /* the route in brief stays one row: the steps on the way drop their icons and may
-     break inside their sign; the destination keeps its arrow */
-  .signs { flex-wrap: nowrap; gap: 5px; }
+  /* the route in brief: the steps on the way drop their icons and go onto a
+     second row when they don't fit, never cut short; the destination keeps its arrow */
+  .signs { gap: 5px; }
   .signs li { flex: 0 1 auto; min-width: 0; padding: 5px 9px; gap: 5px; }
   .signs li:not(.dest-sign) .i { display: none; }
   .signs li.dest-sign { flex-shrink: 0; padding-left: 7px; }
@@ -1180,7 +1188,8 @@ a.dir-row { color: inherit; text-decoration: none; }
   }
   .brand { gap: 10px; }
   .mark { width: 34px; height: 34px; padding: 3px; border-radius: 7px; }
-  .brand-name { font-size: var(--t-15); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the name goes onto two lines beside the buttons rather than losing its end */
+  .brand-name { font-size: var(--t-15); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
   .bar-end { gap: 6px; }
   .bar .theme-btn, .bar #signout, .bar .icon-btn.square { width: 44px; min-width: 44px; min-height: 44px; height: 44px; padding: 0; }
   .bar #signout-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1248,7 +1257,7 @@ a.dir-row { color: inherit; text-decoration: none; }
   .sheet-handle {
     flex: none; position: relative; z-index: 2;
     display: grid; place-items: center;
-    width: 100%; height: 22px; margin: 0; padding: 0;
+    width: 100%; height: 28px; margin: 0; padding: 0;
     border: 0; background: var(--navy) var(--guilloche) 0 0 / 96px 20px;
     touch-action: none; cursor: grab;
   }
@@ -1338,7 +1347,7 @@ a.dir-row { color: inherit; text-decoration: none; }
 .ev-more .btn-text { min-height: 32px; font-size: var(--t-13); }
 .ev-link .i { width: 14px; height: 14px; }
 .events-main > .directory + .directory { margin-top: var(--s10); }
-.news-source { gap: 4px; color: var(--ink-2); text-decoration: none; }
+.news-source { gap: 4px; min-height: 24px; color: var(--ink-2); text-decoration: none; }
 .news-source .i { width: 14px; height: 14px; }
 .news-source:hover { color: var(--dest); }
 .news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
@@ -1357,7 +1366,8 @@ a.dir-row { color: inherit; text-decoration: none; }
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .news-link:hover b { color: var(--dest); }
-.news-make { justify-self: start; margin: -6px var(--s3) var(--s2); font-size: var(--t-13); }
+.news-link:has(+ .news-make) { padding-bottom: var(--s1); }
+.news-make { justify-self: start; margin: 0 var(--s3) var(--s2); font-size: var(--t-13); }
 .news-make .i { width: 14px; height: 14px; color: var(--dest); }
 .news-list .dir-skel { background: var(--stock); border: 1px solid var(--line); border-radius: 10px; height: 96px; }
 .news-list .ev-empty a { color: var(--ink); font-weight: 600; }
@@ -1477,7 +1487,7 @@ a.dir-row { color: inherit; text-decoration: none; }
 /* longer Russian and Kazakh words: a card's parts never grow wider than the card */
 .route > *, .trip > *, .trip-from > *, .card > *, .listing > *, .prompt > * { min-width: 0; }
 .trip-row input { min-width: 0; }
-.signs li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.signs li span { min-width: 0; overflow-wrap: anywhere; }
 .steps li span, .trip-sum, .lede, .id-sub, .listing-head :is(h3, p) { overflow-wrap: anywhere; }
 .thread.asked .mine { order: 1; }
 .thread.asked :is(.events-link, .directory, .plan-credit) { order: 2; }

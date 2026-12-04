@@ -539,6 +539,48 @@ points at a row that is gone (`test_nothing_is_left_dangling`).
 
 Real answer time is around 0.1–1 ms.
 
+### The layout check (every page, every browser, every screen)
+
+The unit tests can't see a page. `tools/layout_check.py` opens each page of
+the site (the sign-in page; the map with a room, a route and a service; the
+timetable with its three dialogs; the profile; the events; the administrators'
+page; a missing page) in **Chromium** (Chrome, Edge, Android), **WebKit**
+(Safari, every browser on an iPhone) and **Firefox**, at eleven sizes from a
+320px phone to a 1920px desktop (a phone on its side and tablets included),
+in English, Russian and Kazakh, signed in with a test account that has a week
+of classes and is an administrator. On each one the page itself is asked:
+
+| Error | What it means |
+|---|---|
+| `page-scrolls-sideways` | the page is wider than the window |
+| `off-screen` | a part sticks out of the window and nothing scrolls it |
+| `overlap` | two blocks laid out beside or under each other cover each other |
+| `covered` | a button, link or field lies under something else and can't be pressed |
+| `text-spills` | text runs out of its box |
+| `small-input` | a field with text under 16px on a phone: Safari zooms the page in on it |
+| `console` | an error in the browser console (a script, the Content-Security-Policy) |
+
+and as warnings: text cut short with "…" and targets under 24 × 24 on a phone.
+The report (`layout-report/report.md`) names the element and where it broke,
+with a screenshot outlining it in red.
+
+```bash
+pip install -r requirements-layout.txt
+python -m playwright install chromium firefox webkit   # WebKit needs Ubuntu's libraries: on another Linux, run it in CI or in the Playwright container
+python tools/layout_check.py --quick     # Russian, five sizes, ~1 minute
+python tools/layout_check.py             # everything, ~3 minutes a browser
+python tools/layout_check.py --browsers webkit --sizes 390x844 --pages schedule
+```
+
+`.github/workflows/layout.yml` runs it on every push, one job per browser, and
+keeps the report and screenshots as the run's artifact. It is how the
+December 2026 timetable bug would have been caught: on a screen wider than
+1100px the profile's `#member > section` rule put the whole week into a 340px
+column. **Before changing a page's CSS, run `--quick`; a red layout job means
+a page is broken somewhere.** Things layered or cut on purpose (a class's card
+over its empty hours, a room cut short on a one-hour card) are listed at the top
+of the check (`MEANT_TO_COVER`, `MEANT_TO_CUT`).
+
 ---
 
 ## API

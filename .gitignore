@@ -15,3 +15,4 @@ Sprint*_Report.docx
 # Vercel CLI link and pulled settings
 .vercel
 .env*
+layout-report/

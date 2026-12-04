@@ -1,0 +1,52 @@
+# Every push and pull request opens each page of the site in Chromium, WebKit
+# (Safari) and Firefox, at phone, tablet and desktop sizes, in all three
+# languages, and fails when a page is broken: wider than the screen, blocks on
+# top of each other, a button under something, text out of its box, a console
+# error. The report and the screenshots of every broken page are kept as the
+# run's artifact "layout-report". See tools/layout_check.py.
+name: layout
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: layout-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    name: layout (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install
+        run: |
+          pip install -r requirements-layout.txt
+          python -m playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Every page, every size, every language
+        run: python tools/layout_check.py --browsers ${{ matrix.browser }} --jobs 4
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-report-${{ matrix.browser }}
+          path: layout-report/
+          if-no-files-found: ignore
