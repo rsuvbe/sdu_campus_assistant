@@ -101,6 +101,9 @@ CHECK_JS = r"""
   const MEANT_TO_COVER = [[".sch-slot", ".sch-class"]];
   // cut on purpose: a class's card is as tall as its hours, the whole name is on its card
   const MEANT_TO_CUT = ".sch-room, .sch-code";
+  // a big heading's words each sit in a box a little taller than the line, so that
+  // accents (Й, Ё) aren't clipped as they rise into place (reveal.js): the boxes touch
+  const MEANT_TO_OVERLAP = ".rw";
   const out = [];
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
@@ -197,7 +200,7 @@ CHECK_JS = r"""
       const a = rects[i], b = rects[j];
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (w > 3 && h > 3) {
+      if (w > 3 && h > 3 && !(kids[i].matches(MEANT_TO_OVERLAP) && kids[j].matches(MEANT_TO_OVERLAP))) {
         add("overlap", kids[j], `covers ${name(kids[i])} by ${Math.round(w)}x${Math.round(h)}px`);
       }
     }

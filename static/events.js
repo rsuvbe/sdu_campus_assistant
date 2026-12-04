@@ -162,7 +162,7 @@ function eventRow(ev) {
     admin && ev.source ? `<button type="button" class="btn-text" data-ev-edit="${esc(ev.event_id)}">${esc(t("Correct place and time"))}</button>${
       ev.corrected ? `<button type="button" class="btn-text" data-ev-uncorrect="${esc(ev.event_id)}">${esc(t("Undo correction"))}</button>` : ""}` : "",
   ].join("");
-  return `<li class="ev-item"><a class="dir-row ev-row${ev.on_now ? " open" : ""}" href="/?ask=${encodeURIComponent(ev.ask)}"
+  return `<li class="ev-item reveal"><a class="dir-row ev-row${ev.on_now ? " open" : ""}" href="/?ask=${encodeURIComponent(ev.ask)}"
       title="${esc(ev.title)}${where ? ` (${esc(ev.where)})` : ""}"
       aria-label="${esc(`${ev.title}, ${ev.date}, ${ev.time}, ${ev.place}${where}${ev.organizer ? `, ${t("by {name}", { name: ev.organizer })}` : ""}${ev.on_now ? `, ${t("on now")}` : ""}`)}">
       <span class="ev-date"><span>${esc(weekday)}</span><b>${esc(dayNum)}</b><span>${esc(month)}</span></span>
@@ -217,7 +217,7 @@ function newsDate(item) {
 }
 
 function newsItem(item, i) {
-  return `<li class="news-item">
+  return `<li class="news-item reveal">
     <a class="news-link" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">
       ${item.image ? `<img class="news-pic" src="${esc(item.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="news-pic none" aria-hidden="true"></span>`}
       <span class="news-text">
