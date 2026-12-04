@@ -105,12 +105,14 @@ async function loadHeader() {
     who.classList.toggle("pass", visitor);
     who.title = visitor ? t("Looking around without an account") : user.email;
     $("#signout-label").textContent = visitor ? t("Sign in") : t("Sign out");
-    $("#profile-link").hidden = visitor;   // a visitor has no account, so no profile
-    // US27: a dot when one of the account's reports moved on since it last looked
-    const news = !visitor && user.reports_unread > 0;
-    $("#profile-link").classList.toggle("has-news", news);
-    $("#profile-link").setAttribute("aria-label", news ? t("Your profile: an answer to your report") : t("Your profile"));
-    $("#profile-link").title = news ? t("An answer to your report is on your profile") : t("Your profile");
+    // the profile: a tab on a phone (#profile-link), an icon by the account on a laptop
+    const news = !visitor && user.reports_unread > 0;   // US27: a dot when a report moved on since it last looked
+    document.querySelectorAll("[data-profile]").forEach((link) => {
+      link.hidden = visitor;   // a visitor has no account, so no profile
+      link.classList.toggle("has-news", news);
+      link.setAttribute("aria-label", news ? t("Your profile: an answer to your report") : t("Your profile"));
+      link.title = news ? t("An answer to your report is on your profile") : t("Your profile");
+    });
     $("#timetable-link").hidden = visitor; // nor a timetable
     $("#signout").setAttribute("aria-label", visitor ? t("Sign in with an SDU account") : t("Sign out"));
     $("#signout").title = visitor ? t("You're looking around as a visitor") : t("Signed in as {name}", { name: user.full_name || user.email });

@@ -364,3 +364,28 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
   .legend-pop .legend { grid-template-columns: repeat(2, auto); gap: 8px var(--s4); max-width: none; padding: var(--s3) var(--s4); }
   .legend-credit { grid-column: 1 / -1; max-width: none; }
 }
+
+/* ---------------------------------------------------------------- the bar: sections in the middle */
+/* the name and mark on the left, the sections centred, what is yours (profile,
+   language, theme, signing out) on the right; on a phone the sections are the tab bar */
+.bar-profile { position: relative; }
+.bar-profile[aria-current="page"] { background: color-mix(in srgb, #FFFFFF 14%, transparent); }
+.bar-profile.has-news::before {
+  content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--peach); box-shadow: 0 0 0 2px var(--navy);
+}
+@media (min-width: 768px) {
+  .site-nav .nav-me { display: none !important; }
+  .bar:has(.site-nav) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .bar:has(.site-nav) .brand { justify-self: start; }
+  .bar:has(.site-nav) .site-nav { flex: none; margin: 0; justify-self: center; }
+  .bar:has(.site-nav) .bar-end { justify-self: end; margin-left: 0; }
+}
+@media (max-width: 767px) { .bar-profile { display: none !important; } }
+/* the signed-in name gives way first when the bar gets tight */
+@media (max-width: 1365px) { .bar:has(.site-nav) .who { display: none; } }
+/* a tablet: the sections as icons only, the current one marked by its stripe; the names are in their tooltips */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .site-nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-nav a { width: 44px; padding: 0; justify-content: center; }
+}
