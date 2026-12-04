@@ -367,3 +367,31 @@ def test_the_reader_finds_the_table_by_its_yellow_lines_and_wipes_the_icons():
     assert out["g"] == {"xs": [2, 20, 40, 58], "ys": [1, 15, 30, 39]}
     # text stays black; icons and the yellow lines turn white
     assert out["ink"] == [0, 0, 255, 255, 255]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_reader_keeps_cleartype_edges_of_letters():
+    """A screenshot taken on Windows draws grey text with orange and blue edges
+    and the course's blue with light-blue ones. The edges are ink; a dark
+    colour (the house icon) still is not."""
+    script = """
+      const w = 9, h = 1, data = new Uint8ClampedArray(w * h * 4).fill(255);
+      const put = (x, rgb) => { data[x * 4] = rgb[0]; data[x * 4 + 1] = rgb[1]; data[x * 4 + 2] = rgb[2]; };
+      put(1, [223, 175, 122]); put(2, [127, 106, 122]); put(3, [116, 164, 217]);  // a grey stroke
+      put(5, [33, 117, 232]);                                                      // a blue edge
+      put(7, [0, 28, 47]);                                                         // the house icon
+      const p = O.prepare({ width: w, height: h, data }, 1);
+      console.log(JSON.stringify([2, 5, 7].map((x) => p.data[x * 4])));
+    """
+    assert run_reader(script) == [0, 0, 255]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_reader_finds_monday_when_its_name_is_misread():
+    grid, words = portal_words(cells={(1, 0): ["INF 304 [04-P]", ": F202"]},
+                               times={0: ("08:30", "09:20")})
+    for word in words:
+        if word["text"] == "Mo":
+            word["text"] = "Ma"
+    found = run_reader(f"console.log(JSON.stringify(O.readTable({json.dumps(words)}, {json.dumps(grid)}, 1)))")
+    assert [(c["subject"], c["day"]) for c in found["classes"]] == [("INF 304", 0)]

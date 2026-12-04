@@ -110,7 +110,7 @@ a.btn-go { text-decoration: none; }
 .entrance .brand { display: flex; align-items: center; gap: var(--s3); }
 .entrance .mark { width: 48px; height: 48px; padding: 5px; }
 .entrance .brand-name { font-size: var(--t-18); }
-.entrance .brand-sub { color: #D0D4EA; }
+.entrance .brand-sub { color: #D0D4EA; white-space: normal; }
 .entrance-bottom { max-width: 30rem; }
 .entrance-line {
   margin: 0;
@@ -505,13 +505,13 @@ a.btn-go { text-decoration: none; }
     grid-template-columns: 380px minmax(0, 1fr); justify-content: stretch;
     column-gap: var(--s8); row-gap: var(--s6);
   }
-  #member .id-card { grid-column: 1; grid-row: 1 / span 5; align-self: start; position: sticky; top: 92px; }
-  #member > section:not(.id-card) { grid-column: 2; }
-  #member #timetable { order: 1; }
-  #member #admin-link { order: 2; }
-  #member #my-reports { order: 3; }
-  #member .pw-card { order: 4; }
-  #member #delete-account { order: 5; }
+  #member.profile-grid .id-card { grid-column: 1; grid-row: 1 / span 5; align-self: start; position: sticky; top: 92px; }
+  #member.profile-grid > section:not(.id-card) { grid-column: 2; }
+  #member.profile-grid #timetable { order: 1; }
+  #member.profile-grid #admin-link { order: 2; }
+  #member.profile-grid #my-reports { order: 3; }
+  #member.profile-grid .pw-card { order: 4; }
+  #member.profile-grid #delete-account { order: 5; }
   .tt-card, .pw-card { padding: var(--s8); }
   .section-title { font-size: var(--t-28); letter-spacing: -0.03em; }
   .tt-glance { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
@@ -529,6 +529,7 @@ a.btn-go { text-decoration: none; }
   .sch-page {
     grid-template-columns: minmax(0, 1fr) 340px; column-gap: var(--s6); row-gap: var(--s5);
     grid-template-areas: "head head" "sheet next" "sheet remind" "sheet .";
+    grid-template-rows: auto auto auto 1fr;
     align-items: start;
   }
   .sch-head { grid-area: head; }

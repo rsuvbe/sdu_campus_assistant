@@ -74,8 +74,7 @@
         // bilinear over the four neighbours' ink, so the letters stay smooth
         for (const [dx, dy, wt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)],
                                     [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
-          const [r, g, b] = px(img, x0 + dx, y0 + dy);
-          ink += wt * inkOf(r, g, b);
+          ink += wt * inkAt(img, x0 + dx, y0 + dy);
         }
         const v = ink > 0.45 ? 0 : 255;
         const o = (Y * W + X) * 4;
@@ -87,11 +86,33 @@
   }
 
   /* How much a pixel looks like writing, 0..1: grey from black to mid grey, or
-     the portal's link blue. Any other colour (an icon, a fill, a border) is none. */
+     the portal's link blue. Any other colour (an icon, a fill, a border) is none.
+     A screenshot taken on Windows draws text with ClearType: the edges of a grey
+     letter come out orange on one side and blue on the other. Those edges are
+     grey again when taken with the pixels beside them, so the colour is judged
+     on the pixel and its two neighbours, the darkness on the pixel alone. A dark
+     colour (the house icon) is never a letter's edge, and goes. */
+  function inkAt(img, x, y) {
+    const [r, g, b] = px(img, x, y);
+    const own = inkOf(r, g, b);
+    if (own > 0 || x === 0 || x === img.width - 1) return own;
+    const [r0, g0, b0] = px(img, x - 1, y), [r2, g2, b2] = px(img, x + 1, y);
+    const R = (r0 + r + r2) / 3, G = (g0 + g + g2) / 3, B = (b0 + b + b2) / 3;
+    const lum = (r + g + b) / 3;
+    if (lum < 80) return 0;
+    if (Math.max(R, G, B) - Math.min(R, G, B) < 28 || isBlue(R, G, B)) {
+      return Math.max(0, Math.min(1, (215 - lum) / 110));
+    }
+    return 0;
+  }
+
+  // the portal's link blue, and the lighter blues ClearType draws its edges in
+  const isBlue = (r, g, b) => b > 150 && b - g >= 30 && b - r > 60;
+
   function inkOf(r, g, b) {
     const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
     if (hi - lo < 28) return Math.max(0, Math.min(1, (215 - (r + g + b) / 3) / 110));   // grey
-    if (b > 150 && Math.abs(r - g) < 30 && b - r > 60) return Math.max(0, Math.min(1, (b - r) / 160));  // blue
+    if (isBlue(r, g, b)) return Math.max(0, Math.min(1, (b - r) / 160));  // blue
     return 0;
   }
 
@@ -134,6 +155,10 @@
       // a day the OCR missed sits between the ones it read
       for (let c = 1; c < nCols; c++) {
         if (days[c] == null && days[c - 1] != null) days[c] = days[c - 1] + 1;
+      }
+      // and one before the first read (Monday's "Mo" read as "Ma")
+      for (let c = nCols - 2; c >= 1; c--) {
+        if (days[c] == null && days[c + 1] != null && days[c + 1] > 0) days[c] = days[c + 1] - 1;
       }
     }
 
