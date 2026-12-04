@@ -306,8 +306,69 @@ async function saveClass(event) {
 $("#tt-form").addEventListener("submit", saveClass);
 $("#open-add").addEventListener("click", () => openForm(null));
 
+/* ------------------------------------------- the calendar subscription */
+/* One link per account that a calendar app reads again by itself: Google
+   through its "add by URL" page, an iPhone, a Mac or Outlook through webcal://.
+   The reminder time chosen here goes with it, and the link stays the same. */
+let feed = null;
+
+function showFeed(next) {
+  feed = next;
+  $("#rm-google").href = feed.google;
+  $("#rm-webcal").href = feed.webcal;
+}
+
+function feedState(text) { $("#rm-sub-state").textContent = text; }
+
+async function loadFeed() {
+  try {
+    const res = await fetch("/api/calendar/subscription");
+    if (!res.ok) throw new Error(String(res.status));
+    showFeed(await res.json());
+    if (feed.lead !== R.settings().lead) saveFeedLead(R.settings().lead, true);
+  } catch {
+    feedState(t("The calendar link couldn't be loaded. Reload the page to try again."));
+  }
+}
+
+async function saveFeedLead(minutes, quiet = false) {
+  try {
+    const res = await fetch("/api/calendar/subscription", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: minutes }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    showFeed(await res.json());
+    if (!quiet) feedState(t("Your calendar will remind you {n} minutes before each class, once it next reads the link.", { n: minutes }));
+  } catch {
+    feedState(t("Couldn't save the reminder time for your calendar."));
+  }
+}
+
+$("#rm-copy").addEventListener("click", async () => {
+  if (!feed) return;
+  try {
+    await navigator.clipboard.writeText(feed.url);
+    feedState(t("Link copied. In your calendar, add a calendar “from URL” (or “by subscription”) and paste it."));
+  } catch {
+    window.prompt(t("Copy the link:"), feed.url);
+  }
+});
+
+$("#rm-reset").addEventListener("click", async () => {
+  if (!confirm(t("Make a new link? Calendars subscribed with the old one stop getting your week; subscribe again with the new one."))) return;
+  try {
+    const res = await fetch("/api/calendar/subscription/reset", { method: "POST" });
+    if (!res.ok) throw new Error(String(res.status));
+    showFeed(await res.json());
+    feedState(t("A new link is ready. The old one no longer works."));
+  } catch {
+    feedState(t("Couldn't make a new link. Try again."));
+  }
+});
+
 /* --------------------------------------------------------- reminders */
 function setupReminders() {
+  loadFeed();
   const lead = $("#rm-lead");
   const toggle = $("#rm-toggle");
   const s = R.settings();
@@ -324,7 +385,11 @@ function setupReminders() {
       : perm === "unsupported" ? t("On, as a note on the page {n} minutes before each class. This browser can't show notifications; add the calendar file for those.", { n: mins })
       : t("On, as a note on the page {n} minutes before each class.", { n: mins });
   };
-  lead.addEventListener("change", () => { R.save({ lead: Number(lead.value) }); paint(); });
+  lead.addEventListener("change", () => {
+    R.save({ lead: Number(lead.value) });
+    paint();
+    saveFeedLead(Number(lead.value));
+  });
   toggle.addEventListener("click", async () => {
     const on = !R.settings().on;
     if (on) await R.askPermission();

@@ -395,3 +395,47 @@ def test_the_reader_finds_monday_when_its_name_is_misread():
             word["text"] = "Ma"
     found = run_reader(f"console.log(JSON.stringify(O.readTable({json.dumps(words)}, {json.dumps(grid)}, 1)))")
     assert [(c["subject"], c["day"]) for c in found["classes"]] == [("INF 304", 0)]
+
+
+# ------------------------------------------- the calendar subscription
+def test_a_subscribed_calendar_reads_the_week_without_signing_in_and_follows_changes(me):
+    me.post("/api/schedule", json=INF304)
+    sub = me.get("/api/calendar/subscription").json()
+    assert sub["lead"] == 10
+    assert sub["webcal"].startswith("webcal://") and sub["webcal"].endswith(".ics")
+    assert sub["google"].startswith("https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2F")
+    path = sub["url"].split("://", 1)[1].split("/", 1)[1]
+    # the calendar app: no cookie at all
+    with TestClient(app) as calendar:
+        feed = calendar.get("/" + path)
+        assert feed.status_code == 200
+        assert feed.headers["content-type"].startswith("text/calendar")
+        assert "SUMMARY:INF 304 [04-P]" in feed.text
+        assert "TRIGGER:-PT10M" in feed.text
+        assert "REFRESH-INTERVAL;VALUE=DURATION:PT1H" in feed.text
+        # a class added on the site is in the next read, at the same link
+        me.post("/api/schedule", json=MDE289)
+        assert "SUMMARY:MDE 289 [12-N]" in calendar.get("/" + path).text
+        # the reminder time changes, the link doesn't
+        again = me.put("/api/calendar/subscription", json={"lead": 15}).json()
+        assert again["url"] == sub["url"]
+        assert "TRIGGER:-PT15M" in calendar.get("/" + path).text
+        assert me.put("/api/calendar/subscription", json={"lead": 7}).status_code == 400
+        # a new link: the old one stops
+        fresh = me.post("/api/calendar/subscription/reset").json()
+        assert fresh["url"] != sub["url"]
+        assert calendar.get("/" + path).status_code == 404
+        assert calendar.get("/" + fresh["url"].split("://", 1)[1].split("/", 1)[1]).status_code == 200
+        assert calendar.get("/api/calendar/not-a-real-token.ics").status_code == 404
+
+
+def test_a_calendar_link_opens_only_its_own_week(me, them, visitor):
+    me.post("/api/schedule", json=INF304)
+    them.post("/api/schedule", json=MDE289)
+    mine = me.get("/api/calendar/subscription").json()["url"]
+    theirs = them.get("/api/calendar/subscription").json()["url"]
+    assert mine != theirs
+    with TestClient(app) as calendar:
+        body = calendar.get("/" + mine.split("://", 1)[1].split("/", 1)[1]).text
+    assert "INF 304" in body and "MDE 289" not in body
+    assert visitor.get("/api/calendar/subscription").status_code == 403

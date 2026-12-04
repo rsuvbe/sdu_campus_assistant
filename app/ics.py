@@ -9,6 +9,7 @@ Times are written in UTC. Kazakhstan moved to UTC+5 in March 2024, and a phone
 whose time-zone files are older would put an "Asia/Almaty" class an hour out;
 the country keeps no summer time, so a weekly repeat in UTC never drifts.
 """
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -45,18 +46,30 @@ def first_meeting(day: int, start: str, now: datetime) -> datetime:
     return datetime(monday.year, monday.month, monday.day, hour, minute, tzinfo=CAMPUS_TZ) + timedelta(days=day)
 
 
+def subscription_links(url: str) -> dict:
+    """A calendar link three ways: as it is, as webcal:// (an iPhone, a Mac and
+    Outlook open that as a subscription) and as Google Calendar's "add by URL"."""
+    webcal = re.sub(r"^https?://", "webcal://", url)
+    return {"url": url, "webcal": webcal,
+            "google": "https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")}
+
+
 def route_link(site: str, entry: dict) -> str:
     """The assistant, asked for the way to a class's room."""
     return f"{site}/?ask={quote('How do I get to ' + entry['room_value'] + '?')}"
 
 
 def timetable_calendar(classes: list[dict], site: str, lead: int, user_id: int,
-                       now: datetime | None = None) -> str:
+                       now: datetime | None = None, refresh: bool = False) -> str:
+    """`refresh`: a subscribed calendar, told to read it again every hour (Apple
+    and Outlook do; Google reads it on its own schedule, within a day)."""
     now = campus_now(now)
     stamp = _utc(now)
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SDU Campus Assistant//Timetable//EN",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:SDU timetable",
              "X-WR-TIMEZONE:Asia/Almaty"]
+    if refresh:
+        lines += ["REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
     for entry in classes:
         begins = first_meeting(entry["day"], entry["start"], now)
         hour, minute = map(int, entry["end"].split(":"))

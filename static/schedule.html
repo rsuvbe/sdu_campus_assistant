@@ -18,7 +18,7 @@
 <link rel="preload" href="/static/fonts/onest-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fonts/onest.css?v=1">
 <link rel="stylesheet" href="/static/styles.css?v=118">
-<link rel="stylesheet" href="/static/auth.css?v=81">
+<link rel="stylesheet" href="/static/auth.css?v=82">
 </head>
 <body class="profile-body">
 
@@ -107,10 +107,25 @@
         </select>
         <div class="sch-remind-row">
           <button type="button" class="btn-line" id="rm-toggle" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>Turn on reminders</span></button>
-          <a class="btn-line" id="rm-ics" href="/api/schedule.ics?lead=10" download="sdu-timetable.ics"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>Add to my calendar</a>
         </div>
         <p class="sch-remind-note" id="rm-state" role="status"></p>
-        <p class="sch-remind-note">The site reminds you while it's open in a tab. Your phone's calendar reminds you even when it isn't: add the file once, and again after you change your week.</p>
+        <p class="sch-remind-note">The site reminds you while it's open in a tab.</p>
+      </div>
+      <!-- a subscription: the phone's calendar reads the week again by itself -->
+      <div class="sch-sub" id="rm-sub">
+        <h3 class="sch-sub-title"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>In your phone's calendar</h3>
+        <p class="sch-remind-note">Subscribe once: your calendar reminds you even with the site closed, and reads your week again by itself, so a class you add or change here gets there without adding anything again.</p>
+        <div class="sch-remind-row">
+          <a class="btn-line" id="rm-google" href="/schedule" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+          <a class="btn-line" id="rm-webcal" href="/schedule">iPhone, Mac or Outlook</a>
+          <button type="button" class="btn-line" id="rm-copy">Copy the link</button>
+        </div>
+        <p class="sch-remind-note" id="rm-sub-state" role="status"></p>
+        <p class="sch-remind-note">Google Calendar reads it again every few hours, an iPhone or Outlook about every hour. The link opens your timetable without signing in: don't share it.</p>
+        <div class="sch-sub-more">
+          <button type="button" class="btn-text" id="rm-reset">Make a new link</button>
+          <a class="btn-text" id="rm-ics" href="/api/schedule.ics?lead=10" download="sdu-timetable.ics">Download the file instead (it won't update)</a>
+        </div>
       </div>
     </section>
   </div>
@@ -223,6 +238,6 @@
 <script src="/static/theme.js?v=8"></script>
 <script src="/static/schedule-ocr.js?v=4"></script>
 <script src="/static/reminders.js?v=3"></script>
-<script src="/static/schedule.js?v=7"></script>
+<script src="/static/schedule.js?v=8"></script>
 </body>
 </html>

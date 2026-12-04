@@ -237,7 +237,7 @@ from the main page and the profile).
 |---|---|
 | **The week as the portal draws it** | Days across (Mo–Sa, Su when a class is on it), the portal's hours down (08:30–09:20 … 21:30–22:20, stretched for a class outside them). A class is a card over its hours with the course, its group and the room; today's column is tinted with a line at the current minute, and the next class is lit. A press on an empty hour adds a class there; a press on a class opens it: the way there, edit, delete. Above the grid, the next class and **How do I get there**. On a phone the grid scrolls sideways under a sticky hour column |
 | **Import from a screenshot** | A screenshot of the portal's *Course Schedule* is dropped, pasted or picked. It is read **in the browser** (`static/schedule-ocr.js` with tesseract.js from jsdelivr; the picture is never uploaded): the table is found by the portal's yellow lines, the icons are wiped out, the picture is enlarged by a whole factor and read; each word goes to its day and hour, an hour the OCR misread is put right from the others (they are an hour apart), the two hours of a long class become one, and a course code read short in one cell is put right by the same course elsewhere. The server then matches the rooms (`/api/schedule/rooms`), putting right the look-alikes the house icon leaves ("11301" → I301, "S110" → I110). Everything is shown for checking before it is saved, in place of the week or added to it. A room that is not in the directory ("VR 93", an online class) is held back unticked: US17 lets no class be saved without a room from the directory, so one has to be chosen from the list or the class left out. This is not the portal integration US17 leaves out: nothing is fetched from the portal, the student brings a picture of their own week |
-| **Reminders** | **Turn on reminders** on the page: a few minutes before each class (5, 10, 15 or 30) every open page of the site shows a note with the room and **How do I get there**, and a system notification through a service worker (`/sw.js`) when allowed. The way there is "How do I get to my next class?", so it starts from the class before. **Add to my calendar** downloads `/api/schedule.ics`: the phone's calendar reminds even with the site closed |
+| **Reminders** | **Turn on reminders** on the page: a few minutes before each class (5, 10, 15 or 30) every open page of the site shows a note with the room and **How do I get there**, and a system notification through a service worker (`/sw.js`) when allowed. The way there is "How do I get to my next class?", so it starts from the class before. **In your phone's calendar** subscribes the phone's calendar to the week: Google Calendar, or webcal:// for an iPhone, a Mac and Outlook, or the link copied. The calendar reminds even with the site closed and reads the week again by itself (Google every few hours, the others about hourly, as the file asks), so a change here gets there without adding anything again. The reminder time chosen on the page goes with the link; the link stays the same. A calendar can't sign in, so the link (`/api/calendar/<token>.ics`, 43 random characters) is the key: it opens the timetable and nothing else, and **Make a new link** stops the old one. The one-off file (`/api/schedule.ics`) is still there |
 | **Back after signing in** | A link into the site (a reminder, the calendar's way there) opened in a new visit goes through the sign-in page and comes back with its question: `/login?next=…`, a path on this site only |
 
 ## Campus offices — October 2026
@@ -608,6 +608,10 @@ of the check (`MEANT_TO_COVER`, `MEANT_TO_CUT`).
 | `POST /api/schedule/rooms` | Rooms read off a screenshot, matched to the directory with the OCR's look-alikes put right ("11301" is I301) |
 | `POST /api/schedule/import` | A whole week at once: `classes`, and `replace` (default) or add. All of it or nothing; a wrong class names its `row` |
 | `GET /api/schedule.ics?lead=10` | Your week as a calendar file: weekly events in UTC, a reminder `lead` minutes before, a link to the way there |
+| `GET /api/calendar/subscription` | Your calendar link (made the first time): `url`, `webcal`, `google`, `lead` |
+| `PUT /api/calendar/subscription` | `{"lead": 15}`: the subscribed calendar's reminder time; the link stays |
+| `POST /api/calendar/subscription/reset` | A new link; the old one answers 404 |
+| `GET /api/calendar/<token>.ics` | What a subscribed calendar reads, no session: the token's week, asking to be read again hourly |
 | `GET` / `PUT` / `DELETE /api/schedule/{id}` | One of your classes; somebody else's answers 404 |
 | `GET /api/rooms` | The room directory for the timetable's picker (accounts only) |
 | `POST /api/reports` | US27: `kind` (`room`/`service`), `target` (its code or service id), `comment` (required). Anyone signed in or visiting |
@@ -736,8 +740,10 @@ room's own answer.
 - **The site reminds only while it is open.** A page in some tab is enough, but
   with the browser closed only the calendar file reminds; there is no push
   server. iPhones show the site's notifications only once it is added to the
-  home screen; the note on the page shows anyway. The calendar file is a copy:
-  after a change to the week it has to be added again.
+  home screen; the note on the page shows anyway. A subscribed calendar
+  catches up when it next reads the link: within the hour on an iPhone or in
+  Outlook, up to a day in Google Calendar, which ignores the file's hint. The
+  downloaded file is a copy and has to be added again after a change.
 - **The screenshot reader knows one template:** the portal's *Course Schedule*
   table as the browser shows it. A photo of a screen, a cropped or a
   Russian-language table reads worse or not at all; the preview is there to put

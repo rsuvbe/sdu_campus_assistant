@@ -36,7 +36,7 @@ from .auth import (GUEST, MAX_CLASSES, RESET_MINUTES, ROLE_VISITOR, SESSION_COOK
                    Unconfirmed, UserStore,
                    clean_class, clean_event, database_url, default_db_path, normalise_email, seed_account)
 from . import i18n
-from .ics import timetable_calendar
+from .ics import subscription_links, timetable_calendar
 from .engine import CampusIndex, campus_now, normalize, shown_code, shown_name
 from .floorplan import CampusMap
 from .routing import Router
@@ -1129,6 +1129,54 @@ def schedule_calendar(request: Request,
     return Response(body, media_type="text/calendar; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="sdu-timetable.ics"',
                              "Cache-Control": "no-store"})
+
+
+# A subscription: the same week as a link a calendar app reads again by itself,
+# so changes here reach the phone without adding the file again. A calendar
+# can't sign in, so the link's token is the key; it opens the timetable only.
+class FeedLead(BaseModel):
+    lead: int = Field(description="Minutes before a class its reminder goes off: 5, 10, 15 or 30")
+
+
+def _feed_links(request: Request, feed: dict) -> dict:
+    site = PUBLIC_URL or str(request.base_url).rstrip("/")
+    return {**subscription_links(f"{site}/api/calendar/{feed['token']}.ics"), "lead": feed["lead"]}
+
+
+@app.get("/api/calendar/subscription", tags=["timetable"])
+def calendar_subscription(request: Request, user: dict = Depends(require_account)):
+    """Your calendar link (made the first time), in the three forms calendar apps take (app/ics.py)."""
+    return _feed_links(request, users.calendar_feed(user["user_id"]))
+
+
+@app.put("/api/calendar/subscription", tags=["timetable"])
+def calendar_subscription_lead(form: FeedLead, request: Request, user: dict = Depends(require_account)):
+    """How long before each class the subscribed calendar reminds. The link stays the same."""
+    try:
+        return _feed_links(request, users.set_feed_lead(user["user_id"], form.lead))
+    except AuthError as err:
+        raise HTTPException(status_code=400, detail={"field": err.field, "message": err.message})
+
+
+@app.post("/api/calendar/subscription/reset", tags=["timetable"])
+def calendar_subscription_reset(request: Request, user: dict = Depends(require_account)):
+    """A new link. Calendars subscribed with the old one stop getting the week."""
+    return _feed_links(request, users.reset_calendar_feed(user["user_id"]))
+
+
+@app.get("/api/calendar/{token}.ics", tags=["timetable"], include_in_schema=False)
+def calendar_feed(token: str, request: Request):
+    """What a subscribed calendar reads: no session, the token says whose week."""
+    owner = users.feed_owner(token)
+    if not owner:
+        raise HTTPException(status_code=404, detail=i18n.t("This calendar link no longer works. Subscribe again from your timetable."))
+    site = PUBLIC_URL or str(request.base_url).rstrip("/")
+    body = timetable_calendar([index.class_payload(c) for c in users.classes(owner["user_id"])],
+                              site, owner["lead"], owner["user_id"], refresh=True)
+    return Response(body, media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="sdu-timetable.ics"',
+                             "Cache-Control": "no-cache", "X-Robots-Tag": "noindex",
+                             "Referrer-Policy": "no-referrer"})
 
 
 # -------------------------------------------------------------------- events

@@ -396,6 +396,13 @@ a.btn-go { text-decoration: none; }
 #rm-toggle[aria-pressed="true"] { border-color: var(--exit); }
 #rm-toggle[aria-pressed="true"] .i { color: var(--exit); }
 .sch-remind-note { margin: 0; font-size: var(--t-13); color: var(--ink-2); }
+/* the calendar subscription: across the whole card, under the site's own reminders */
+.sch-sub { grid-column: 1 / -1; display: grid; gap: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.sch-sub-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--t-16); font-weight: 700; }
+.sch-sub-title .i { width: 18px; height: 18px; color: var(--dest); }
+.sch-sub .sch-remind-row .btn-line { text-decoration: none; }
+.sch-sub-more { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.sch-sub-more .btn-text { font-size: var(--t-13); }
 
 /* the dialogs: a card with its band */
 .sch-dialog {
