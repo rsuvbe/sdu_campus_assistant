@@ -1470,6 +1470,12 @@ def home(request: Request):
     return _page(request, "index.html")
 
 
+@app.get("/directory", include_in_schema=False)
+def directory(request: Request):
+    """The campus directory: the map page, its panel on the directory screen (app.js setView)."""
+    return _page(request, "index.html")
+
+
 @app.get("/profile", include_in_schema=False)
 def profile_page(request: Request):
     return _page(request, "profile.html")

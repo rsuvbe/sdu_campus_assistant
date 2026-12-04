@@ -81,6 +81,8 @@ PAGES = [
     Page("map-room", "/", [("ask", "F202")]),
     Page("map-route", "/", [("ask", "from F202 to D103")]),
     Page("map-service", "/", [("ask", "library")]),
+    Page("directory", "/directory"),
+    Page("map-key", "/", [("click", ".legend-pop summary")]),
     Page("schedule", "/schedule"),
     Page("schedule-class", "/schedule", [("click", ".sch-class")]),
     Page("schedule-add", "/schedule", [("click", "#open-add")]),

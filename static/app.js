@@ -10,15 +10,16 @@ const icon = (name, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use h
 // In Russian and Kazakh the questions are asked in that language (US22).
 const EXAMPLES = [
   { tag: "D103", text: t("Where is D103?"), label: t("A classroom by its door code") },
+  { tag: t("Route"), text: t("From D103 to F204"), label: t("Directions from one room to another"), plain: true },
+  { tag: t("Library"), text: t("Is the library open?"), plain: true },
   { tag: "A1", text: t("Hall A1"), label: t("The round hall everyone calls A1") },
   LANG === "kk" ? { tag: "Д217", text: "Кабинет Д217", label: t("Asked in Russian") }
     : LANG === "ru" ? { tag: "F204", text: "F204 қайда?", label: t("Asked in Kazakh") }
     : { tag: "Д217", text: "Кабинет Д217", label: t("Asked in Russian") },
   { tag: "204", text: t("Room 204"), label: t("A number that's in several blocks") },
-  { tag: t("Route"), text: t("From D103 to F204"), label: t("Directions from one room to another"), plain: true },
-  { tag: t("Library"), text: t("Is the library open?"), plain: true },
   { tag: t("Next class"), text: t("Where is my next class?"), plain: true },
 ];
+const EXAMPLES_SHOWN = 4;
 
 // Room labels are part of the drawing, so they only make sense once the plan is
 // large enough to read: below LABEL_SCALE the map shows block letters instead.
@@ -197,16 +198,51 @@ function shortStatus(svc) {
   return t("no hours yet");
 }
 
+/* ------------------------------------------------------------ the panel's screens */
+/* The panel shows one thing at a time, as a map app does: the search with your
+   places and the answers ("/"), or the campus directory ("/directory"), each
+   beside the same plan. The section links in the bar switch them without
+   reloading the plan; the browser's Back goes to the one before. */
+function setView(view, push = false) {
+  document.body.dataset.view = view;
+  document.querySelectorAll(".site-nav [data-view]").forEach((a) => {
+    if (a.dataset.view === view) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  const path = view === "directory" ? "/directory" : "/";
+  if (push && location.pathname !== path) history.pushState({ view }, "", path);
+  const thread = $("#thread");
+  if (thread) thread.scrollTop = 0;
+}
+const viewOfPath = () => (location.pathname === "/directory" ? "directory" : "home");
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-view]");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault();
+  setView(a.dataset.view, true);
+  if (handset() && a.dataset.view === "directory") setSnap("full");
+});
+window.addEventListener("popstate", () => setView(viewOfPath()));
+setView(viewOfPath());
+
 /* ------------------------------------------------------------ conversation */
 function renderExamples() {
   const list = $("#examples");
-  EXAMPLES.forEach((ex) => {
+  EXAMPLES.forEach((ex, i) => {
     const li = document.createElement("li");
+    if (i >= EXAMPLES_SHOWN) li.className = "more";
     li.innerHTML = `<button type="button" class="dest">
       <span class="tag${ex.plain ? " plain" : ""}">${esc(ex.tag)}</span>
       <span class="what">${esc(ex.label || ex.text)}</span>${icon("right")}</button>`;
     li.querySelector("button").addEventListener("click", () => ask(ex.text));
     list.appendChild(li);
+  });
+  const more = $("#more-examples");
+  more.addEventListener("click", () => {
+    const open = !list.classList.contains("open");
+    list.classList.toggle("open", open);
+    more.setAttribute("aria-expanded", String(open));
+    more.textContent = open ? t("Fewer examples") : t("More examples");
   });
 }
 
@@ -214,6 +250,7 @@ async function ask(text, record = true) {
   const query = text.trim();
   if (!query) return;
   const log = $("#log");
+  if (document.body.dataset.view !== "home") setView("home", true);
   $("#thread").classList.add("asked");
   if (handset()) {
     // the keyboard goes away and the sheet makes room for the plan the answer lands on
@@ -646,7 +683,7 @@ function renderCard(d) {
     const named = r.room_number.length > 5;
     card.classList.add("card");
     card.innerHTML = `
-      <header class="card-band"><span>${esc(t("SDU University"))}</span><span class="band-where">${esc(t("Floor {floor} · Block {block}", { floor: r.floor_number, block: r.building_id }))}</span></header>
+      <header class="card-band"><span class="band-where">${esc(t("Floor {floor} · Block {block}", { floor: r.floor_number, block: r.building_id }))}</span></header>
       ${occasion(d)}
       <div class="card-id">
         ${portrait(d)}
@@ -656,8 +693,6 @@ function renderCard(d) {
         </div>
       </div>
       ${fields([
-        { label: t("Block"), value: r.building_id },
-        { label: t("Floor"), value: r.floor_number },
         { label: t("Faculty"), value: faculty(r.building_name), wide: true },
         { label: t("Landmark"), value: landmarkOf(d), wide: true },
       ])}
@@ -692,7 +727,7 @@ function renderCard(d) {
     const b = d.block;
     card.classList.add("card");
     card.innerHTML = `
-      <header class="card-band"><span>${esc(t("SDU University"))}</span><span class="band-where">${esc(b.floors.length > 1
+      <header class="card-band"><span class="band-where">${esc(b.floors.length > 1
         ? t("Block {block} · Floors {floors}", { block: b.building_id, floors: b.floors.join("–") })
         : t("Block {block} · Floor {floors}", { block: b.building_id, floors: b.floors.join("–") }))}</span></header>
       <div class="card-id">
@@ -720,7 +755,7 @@ function renderCard(d) {
     const head = d.title.length > 22 && s.short_name ? s.short_name : d.title;
     card.classList.add("card");
     card.innerHTML = `
-      <header class="card-band"><span>${esc(t("SDU University"))}</span><span class="band-where">${esc(r ? t("Floor {floor} · Block {block}", { floor: r.floor_number, block: r.building_id }) : t("Not on the plans yet"))}</span></header>
+      <header class="card-band"><span class="band-where">${esc(r ? t("Floor {floor} · Block {block}", { floor: r.floor_number, block: r.building_id }) : t("Not on the plans yet"))}</span></header>
       <div class="card-id">
         ${portrait(d)}
         <div class="id-main">
@@ -763,7 +798,7 @@ function renderCard(d) {
     const b = d.building;
     card.classList.add("card");
     card.innerHTML = `
-      <header class="card-band"><span>${esc(t("SDU University"))}</span><span class="band-where">${esc(b.code === "WIFI-ZONE" ? t("Floor {floor} · Block {block}", { floor: 1, block: "C" }) : t("Campus grounds"))}</span></header>
+      <header class="card-band"><span class="band-where">${esc(b.code === "WIFI-ZONE" ? t("Floor {floor} · Block {block}", { floor: 1, block: "C" }) : t("Campus grounds"))}</span></header>
       <div class="card-id site-id">
         <div class="id-main">
           <h3 class="code named">${esc(d.title)}</h3>

@@ -223,3 +223,144 @@
   .entrance-photo { animation: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* ================================================================ sections
+   The site's sections, as a map app has them: Map, Directory, Events,
+   Timetable and Profile. In the bar on a laptop; along the bottom of the
+   screen on a phone, where a thumb reaches them. The panel beside the plan
+   shows one thing at a time. */
+.site-nav { display: flex; align-items: center; gap: 2px; margin-left: var(--s5); }
+.site-nav a, .site-nav a.events-link {
+  position: relative; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--on-navy-2); font-size: var(--t-14); font-weight: 600; text-decoration: none;
+  transition: background 200ms var(--soft), color 200ms var(--soft);
+}
+.site-nav a .i, .site-nav a.events-link .i { width: 18px; height: 18px; color: currentColor; margin: 0; }
+.site-nav a:hover { background: color-mix(in srgb, #FFFFFF 9%, transparent); color: var(--on-navy); border-color: transparent; }
+.site-nav a[aria-current="page"] { background: color-mix(in srgb, #FFFFFF 14%, transparent); color: var(--on-navy); }
+.site-nav a[aria-current="page"]::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: -9px; height: 3px; border-radius: 3px 3px 0 0;
+  background: var(--peach);
+}
+.site-nav a[hidden] { display: none; }
+/* the profile sits at the end of the bar, as an icon, on a laptop */
+.site-nav .nav-me { order: 9; }
+@media (min-width: 768px) {
+  .site-nav { flex: 1; }
+  .site-nav .nav-me { margin-left: auto; width: 40px; padding: 0; justify-content: center; }
+  .site-nav .nav-me span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-nav .nav-me[aria-current="page"]::after { left: 8px; right: 8px; }
+  .site-nav ~ .bar-end { margin-left: var(--s2); }
+}
+/* a dot when one of your reports has an answer (US27) */
+.site-nav .nav-me.has-news::before {
+  content: ""; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--peach); box-shadow: 0 0 0 2px var(--navy);
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  /* a narrower laptop keeps the icons and the current section's name */
+  .site-nav a:not([aria-current="page"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-nav a:not([aria-current="page"]) { width: 40px; padding: 0; justify-content: center; }
+  .bar .brand-sub { display: none; }
+}
+
+/* a phone: the sections along the bottom */
+@media (max-width: 767px) {
+  :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom, 0px)); }
+  .site-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0;
+    height: var(--tabbar-h); padding: 0 4px env(safe-area-inset-bottom, 0px);
+    background: color-mix(in srgb, var(--stock) 88%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 -1px 0 var(--line), 0 -8px 24px -16px color-mix(in srgb, var(--shade) 40%, transparent);
+  }
+  .site-nav a, .site-nav a.events-link {
+    flex-direction: column; justify-content: center; gap: 3px;
+    min-height: 0; height: 58px; padding: 0 2px; border-radius: 0;
+    color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .01em;
+  }
+  .site-nav a .i { width: 22px; height: 22px; transition: transform 260ms var(--spring); }
+  .site-nav a:hover { background: none; color: var(--ink); }
+  .site-nav a[aria-current="page"] { background: none; color: var(--dest); }
+  .site-nav a[aria-current="page"] .i { transform: translateY(-1px) scale(1.08); }
+  .site-nav a[aria-current="page"]::after { left: 30%; right: 30%; top: 0; bottom: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  .site-nav .nav-me.has-news::before { top: 8px; right: calc(50% - 16px); box-shadow: 0 0 0 2px var(--stock); }
+  /* the map leaves the bottom to the sections; other pages scroll clear of them */
+  .app { bottom: var(--tabbar-h) !important; }
+  body:not(.app-body) { padding-bottom: var(--tabbar-h); }
+  .bar .account .who { display: none; }
+}
+
+/* ---------------------------------------------------------------- the panel's screens */
+body[data-view="directory"] :is(#mine, #welcome, #log) { display: none !important; }
+body[data-view="home"] #services-page { display: none; }
+body[data-view="directory"] .composer .ask-hint { display: none; }
+body[data-view="directory"] #services-page { animation: settle 360ms var(--soft) both; }
+
+/* the welcome: four things to try, the rest one press away */
+.destinations li.more { display: none; }
+.destinations.open li.more { display: block; animation: settle 320ms var(--soft) both; }
+.more-examples { justify-self: start; margin-top: var(--s1); font-size: var(--t-13); }
+.welcome { display: grid; gap: var(--s3); }
+
+/* ---------------------------------------------------------------- the map's key, on demand */
+.legend-pop { position: relative; margin-left: auto; }
+.legend-pop summary {
+  list-style: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+  background: var(--stock-2); box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--t-13); font-weight: 600; color: var(--ink-2);
+  transition: background 200ms var(--soft), color 200ms var(--soft);
+}
+.legend-pop summary::-webkit-details-marker { display: none; }
+.legend-pop summary .i { width: 16px; height: 16px; }
+.legend-pop summary:hover, .legend-pop[open] summary { background: var(--stock); color: var(--ink); box-shadow: var(--sh-1), inset 0 0 0 1px var(--line-2); }
+.legend-pop .legend {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20;
+  display: grid; gap: 10px; margin: 0; width: max-content; max-width: min(280px, 80vw);
+  padding: var(--s4); border-radius: 14px; background: var(--stock);
+  box-shadow: var(--sh-3), inset 0 0 0 1px var(--line);
+  animation: settle 240ms var(--soft) both;
+}
+.legend-credit { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--t-12); color: var(--ink-3); max-width: 24ch; }
+
+/* ---------------------------------------------------------------- a compact answer */
+/* the band says where (floor and block); the plan beside the panel shows the room,
+   so the card's own little plan is kept for the phone, where the plan is half hidden */
+@media (min-width: 768px) {
+  .answer .card-id { grid-template-columns: minmax(0, 1fr); }
+  .answer .card-id .portrait { display: none; }
+}
+.answer .card-band { justify-content: flex-start; }
+.answer .fields { grid-template-columns: 1fr; }
+.answer .fields > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; gap: var(--s3); padding-top: 9px; padding-bottom: 9px; }
+.answer .fields > div:not(.wide):nth-child(odd) { border-right: 0; }
+.answer .fields dd { margin: 0; font-size: var(--t-14); }
+@media (max-width: 479px) {
+  .answer .fields > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* the actions under an answer: small and quiet; the way there is the one big button */
+.answer-foot { gap: var(--s1) var(--s2); }
+.answer-foot .btn-line { min-height: 36px; padding: 0 12px; font-size: var(--t-13); border-radius: 999px; }
+.answer-foot .btn-line .i { width: 15px; height: 15px; }
+.answer-foot .report-btn { min-height: 36px; font-size: var(--t-13); }
+/* a phone: the key is a round frosted button in the plan's left corner, under the floors (the zoom keeps the right) */
+@media (max-width: 767px) {
+  .legend-pop { position: absolute; left: var(--s3); top: 64px; z-index: 6; margin: 0; }
+  .legend-pop .legend { left: 0; right: auto; }
+  .legend-pop summary {
+    width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px;
+    background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: var(--sh-3), inset 0 0 0 1px color-mix(in srgb, var(--line-2) 60%, transparent);
+  }
+  .legend-pop summary .i { width: 20px; height: 20px; }
+  .legend-pop summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sheet[data-snap="full"] ~ .map .legend-pop { opacity: 0; pointer-events: none; }
+}
+/* a short screen (a phone on its side): the key in two columns, so it stays clear of the zoom */
+@media (max-height: 560px) and (min-width: 768px) {
+  .legend-pop .legend { grid-template-columns: repeat(2, auto); gap: 8px var(--s4); max-width: none; padding: var(--s3) var(--s4); }
+  .legend-credit { grid-column: 1 / -1; max-width: none; }
+}

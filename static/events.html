@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/static/fonts/onest.css?v=1">
 <link rel="stylesheet" href="/static/styles.css?v=118">
 <link rel="stylesheet" href="/static/auth.css?v=82">
-<link rel="stylesheet" href="/static/finish.css?v=2">
+<link rel="stylesheet" href="/static/finish.css?v=6">
 </head>
 <body class="profile-body">
 
@@ -37,6 +37,11 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-out-link" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v5.5H4.5V7H10"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r=".9"/><circle cx="4.75" cy="12" r=".9"/><circle cx="4.75" cy="17.5" r=".9"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5"/></symbol>
+  <symbol id="i-week" viewBox="0 0 24 24"><path d="M3.5 5h17v14h-17zM3.5 9.5h17M9 9.5V19M14.5 9.5V19"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
 </svg>
 
 <header class="bar">
@@ -47,10 +52,16 @@
       <span class="brand-sub">SDU University</span>
     </span>
   </a>
+    <nav class="site-nav" aria-label="Sections">
+      <a class="nav-map" href="/"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span>Map</span></a>
+      <a class="nav-dir" href="/directory"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Directory</span></a>
+      <a class="nav-events" href="/events" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Events</span></a>
+      <a class="nav-week" href="/schedule"><svg class="i" aria-hidden="true"><use href="#i-week"/></svg><span>Timetable</span></a>
+      <a class="nav-me" href="/profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span>Profile</span></a>
+    </nav>
   <div class="bar-end">
     <div class="theme-switch lang-switch" data-lang-switch></div>
     <div class="theme-switch" data-theme-switch></div>
-    <a class="icon-btn back" href="/"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg><span>Back to the map</span></a>
   </div>
 </header>
 
