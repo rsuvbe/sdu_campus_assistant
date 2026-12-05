@@ -71,6 +71,8 @@ function setMode(next) {
   $("#auth-lead").textContent = copy.lead;
   $("#submit").textContent = copy.submit;
   $("#auth-switch").innerHTML = copy.switch();
+  // the tabs already switch between signing in and creating an account; the sentence is for the other two
+  $("#auth-switch").hidden = mode === "login" || mode === "register";
   const choosing = mode === "register" || mode === "reset";
   $("#field-name").hidden = mode !== "register";
   $("#field-email").hidden = mode === "reset";
@@ -102,12 +104,13 @@ function checkEmail(showProblem) {
   field.classList.toggle("bad", !ok && showProblem && value !== "");
   hint.classList.toggle("bad", !ok && showProblem && value !== "");
   const who = `<b>${esc(staff ? value.slice(0, value.indexOf("@")) : idOf(value))}</b>`;
+  // every text written out inside t(), so tools/i18n.py finds it and checks each language has it
   const say = {
-    forgot: staff ? "The link goes to staff member {who}." : "The link goes to student {who}.",
-    register: staff ? "Registering staff member {who}." : "Registering student {who}.",
-  }[mode] || (staff ? "Signing in as staff member {who}." : "Signing in as student {who}.");
+    forgot: () => staff ? t("The link goes to staff member {who}.") : t("The link goes to student {who}."),
+    register: () => staff ? t("Registering staff member {who}.") : t("Registering student {who}."),
+  }[mode]?.() ?? (staff ? t("Signing in as staff member {who}.") : t("Signing in as student {who}."));
   hint.innerHTML = ok
-    ? esc(t(say)).replace("{who}", who)
+    ? esc(say).replace("{who}", who)
     : esc(t("Your student number, or for staff your {name}, and {domain}.")).replace("{name}", "<b>name.surname</b>").replace("{domain}", "<b>@sdu.edu.kz</b>");
   return ok;
 }

@@ -587,3 +587,45 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 .adm-empty { border: 0; border-radius: 0; padding: var(--s4) 0; }
 .adm-list:has(> .adm-empty), .adm-list:has(> li > .adm-empty) { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .adm-tabs .chip::after { transition: none; } }
+
+/* ================================================================ sign-in, rethought (2026-12-05)
+   One form, one way in for visitors under it, nothing that repeats the tabs. The form side
+   is plain paper: the ruled columns stay on the photo, where they line up with its text. */
+.entrance-tools { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
+.auth-panel { background-image: none; }
+@media (min-width: 1024px) {
+  /* the form held in the middle of its half, level with the photo's composition */
+  .auth-panel { align-items: center; min-height: 100svh; padding-block: var(--s8); }
+  .auth-stack { max-width: 440px; }
+}
+/* the account form: one quiet panel, no band across its top */
+.issue-card { border-radius: 18px; box-shadow: var(--sh-1); }
+.issue-body { padding: var(--s6) var(--s6) var(--s6); }
+.auth-stack h1 { font-size: clamp(2rem, 1.6rem + 1vw, 2.5rem); line-height: 1.05; }
+.auth-lead { margin-bottom: var(--s5); }
+#auth-switch[hidden] { display: none; }
+
+/* a visitor's way in: under a rule that says "or", outside the account's panel */
+.auth-guest { display: grid; gap: var(--s3); padding: 0 var(--s6); animation: settle 520ms var(--soft) 120ms both; }
+.auth-or { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--t-13); color: var(--ink-3); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1 1 0; height: 1px; background: var(--line-2); }
+.auth-guest > p:not(.auth-or) { margin: 0; font-size: var(--t-14); line-height: 1.5; color: var(--ink-2); }
+.auth-guest button { min-height: 48px; }
+
+/* a browser filling the form in keeps the page's colours, not its own yellow */
+input:-webkit-autofill, input:-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--ink); caret-color: var(--ink);
+  box-shadow: 0 0 0 1000px var(--stock) inset;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+.field input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--stock) inset, 0 0 0 3px color-mix(in srgb, var(--navy) 22%, transparent); }
+:root[data-theme="dark"] .field input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--stock) inset, 0 0 0 3px rgba(140, 147, 214, .3); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .field input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--stock) inset, 0 0 0 3px rgba(140, 147, 214, .3); } }
+
+@media (max-width: 639px) {
+  /* a phone: the photo is a band with the line on it; the form starts inside the first screen */
+  .entrance-stats { display: none; }
+  .entrance { min-height: 0; gap: var(--s6); }
+  .issue-body { padding: var(--s5) var(--s4); }
+  .auth-guest { padding: 0 var(--s2); }
+}

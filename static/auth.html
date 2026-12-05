@@ -16,7 +16,7 @@
 <link rel="preload" as="image" href="/static/img/sdu-entrance-night.jpg">
 <link rel="stylesheet" href="/static/styles.css?v=118">
 <link rel="stylesheet" href="/static/auth.css?v=82">
-<link rel="stylesheet" href="/static/finish.css?v=14">
+<link rel="stylesheet" href="/static/finish.css?v=15">
 </head>
 <body class="auth-body">
 
@@ -48,8 +48,10 @@
           <span class="brand-sub">SDU University, Kaskelen</span>
         </span>
       </span>
-      <div class="theme-switch lang-switch on-photo" data-lang-switch></div>
-      <div class="theme-switch on-photo" data-theme-switch></div>
+      <div class="entrance-tools">
+        <div class="theme-switch lang-switch on-photo" data-lang-switch></div>
+        <div class="theme-switch on-photo" data-theme-switch></div>
+      </div>
     </div>
     <div class="entrance-bottom">
       <p class="entrance-line" data-reveal>Every route starts at these doors.</p>
@@ -68,7 +70,6 @@
 
       <!-- the account card, issued to SDU addresses -->
       <div class="auth-form-wrap issue-card">
-        <div class="card-band"><span>SDU account</span><span class="band-where">Students and staff</span></div>
         <div class="issue-body">
           <div class="auth-tabs" role="tablist" aria-label="Account">
             <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Sign in</button>
@@ -129,18 +130,14 @@
         </div>
       </div>
 
-      <!-- the visitor pass: the same card, handed out at the front desk -->
-      <div class="auth-guest pass-card">
-        <div class="pass-band"><span>Visitor pass</span><span>No account needed</span></div>
-        <div class="pass-body">
-          <p>Visiting the campus? Find a room, read the plan and check opening hours without an account.</p>
-          <button type="button" id="guest">
-            <svg class="i" aria-hidden="true"><use href="#i-entrance"/></svg>Continue as a visitor
-          </button>
-        </div>
+      <!-- a visitor needs no account: the other way in, under the form -->
+      <div class="auth-guest">
+        <p class="auth-or"><span>or</span></p>
+        <p>Visiting the campus? Find a room, read the plan and check opening hours without an account.</p>
+        <button type="button" id="guest">
+          <svg class="i" aria-hidden="true"><use href="#i-entrance"/></svg>Continue as a visitor
+        </button>
       </div>
-
-      <p class="auth-foot">Accounts are limited to SDU addresses. Passwords are stored as salted PBKDF2 hashes.</p>
     </div>
   </section>
 
@@ -148,6 +145,6 @@
 <script src="/static/i18n.js?v=1"></script>
 <script src="/static/theme.js?v=8"></script>
 <script src="/static/reveal.js?v=1"></script>
-<script src="/static/auth.js?v=36"></script>
+<script src="/static/auth.js?v=37"></script>
 </body>
 </html>
