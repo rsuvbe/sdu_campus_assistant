@@ -1,0 +1,34 @@
+# The site on one server (Oracle Cloud, or any Linux VM with Docker):
+# the app, and Caddy in front of it for HTTPS. See docs/deploy-oracle.md.
+#   cd /srv/sdu-campus-assistant && docker compose -f deploy/compose.yml up -d --build
+services:
+  app:
+    build: ..
+    env_file: .env                 # deploy/.env on the server, never in git (deploy/env.example lists the keys)
+    environment:
+      CAMPUS_SECURE_COOKIES: "true"  # Caddy serves HTTPS only
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    expose: ["8000"]               # reached through Caddy only, never from outside
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: docker.io/library/caddy:2
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env, e.g. campus.example.kz}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data            # the certificates: kept across restarts
+      - caddy_config:/config
+    depends_on: [app]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

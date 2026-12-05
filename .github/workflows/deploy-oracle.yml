@@ -1,0 +1,58 @@
+# Deploys main to the Oracle Cloud server once the tests on that commit pass
+# (unlike Vercel, a red test run stops the release). Off until the repository
+# has the variable ORACLE_HOST and the secrets below (docs/deploy-oracle.md, step 6).
+#
+#   variables: ORACLE_HOST (the server's address), ORACLE_USER (ubuntu), SITE_URL (https://…)
+#   secrets:   ORACLE_SSH_KEY (a private key the server accepts), ORACLE_KNOWN_HOSTS (ssh-keyscan of it)
+name: deploy-oracle
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:      # by hand: Actions > deploy-oracle > Run workflow
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.ORACLE_HOST != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${{ secrets.ORACLE_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Pull the commit and rebuild on the server
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ vars.ORACLE_USER || 'ubuntu' }}@${{ vars.ORACLE_HOST }}" bash -s -- "$SHA" <<'REMOTE'
+          set -euo pipefail
+          cd /srv/sdu-campus-assistant
+          git fetch --quiet origin main
+          git checkout --quiet --force "$1"
+          docker compose -f deploy/compose.yml up -d --build --remove-orphans
+          docker image prune -f >/dev/null
+          REMOTE
+
+      - name: The site answers
+        if: vars.SITE_URL != ''
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ vars.SITE_URL }}/api/health" >/dev/null; then echo "up"; exit 0; fi
+            sleep 6
+          done
+          echo "the site did not answer /api/health in 2 minutes" >&2; exit 1

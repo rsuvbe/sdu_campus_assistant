@@ -1,0 +1,11 @@
+# HTTPS for the site; Caddy gets and renews the certificate by itself.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:8000 {
+		# app/main.py client_ip() trusts x-vercel-forwarded-for first, then x-real-ip:
+		# off Vercel a visitor could send the first one and dodge the rate limits,
+		# so it is dropped here and x-real-ip is always the real address.
+		header_up -X-Vercel-Forwarded-For
+		header_up X-Real-IP {remote_host}
+	}
+}
