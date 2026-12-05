@@ -176,7 +176,8 @@ def test_us13_task_stairs_join_only_the_staircases_on_the_sheets():
     cores = {}
     for nid, info in router.stairs.items():
         cores.setdefault(info["core"], set()).add(router.nodes[nid]["floor"])
-    assert cores == {"lobby": {1, 2}, **{f"wing:{b}": {1, 2, 3} for b in "DEFGH"},
+    # Block I's far-end stairwell is in the place of Block H's (the user, on campus, 2026-12-06)
+    assert cores == {"lobby": {1, 2}, **{f"wing:{b}": {1, 2, 3} for b in "DEFGHI"},
                      # at the start of every wing, by the corridor, floors 2 and 3 only
                      **{f"start:{b}": {2, 3} for b in "DEFGHI"},
                      # up from the hall over the food court into the 3rd-floor Red Canteen

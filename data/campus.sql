@@ -152,6 +152,11 @@ INSERT INTO "landmarks" VALUES('EXIT_F1_CANTEEN','F-1','west exit beside Doner H
 INSERT INTO "landmarks" VALUES('EXIT_F1_FG_MID','F-1','side exit between Blocks F and G','exit',550.0,530.0);
 INSERT INTO "landmarks" VALUES('EXIT_F1_H_END','H-1','exit at the far end of the Block H wing','exit',790.0,1068.0);
 INSERT INTO "landmarks" VALUES('EXIT_F1_I_SOUTH','I-1','exit at the south end of Block I','exit',390.0,1300.0);
+INSERT INTO "landmarks" VALUES('EXIT_F1_I_ROW','I-1','side exit at the start of the Block I wing','exit',515.0,935.0);
+INSERT INTO "landmarks" VALUES('EXIT_F1_I_END','I-1','exit at the far end of the Block I wing','exit',790.0,1068.0);
+INSERT INTO "landmarks" VALUES('STAIRS_I1','I-1','stairwell at the far end of the Block I wing','stairs',737.0,1103.0);
+INSERT INTO "landmarks" VALUES('STAIRS_I2','I-2','stairwell at the far end of the Block I wing','stairs',670.0,1051.0);
+INSERT INTO "landmarks" VALUES('STAIRS_I3','I-3','stairwell at the far end of the Block I wing','stairs',665.0,1050.0);
 INSERT INTO "landmarks" VALUES('STAIRS_LOBBY1','C-1','main lobby staircase','stairs',385.0,395.0);
 INSERT INTO "landmarks" VALUES('STAIRS_LOBBY2','C-2','main lobby staircase','stairs',310.0,485.0);
 INSERT INTO "landmarks" VALUES('STAIRS_D1','D-1','stairwell at the far end of the Block D wing','stairs',745.0,650.0);
