@@ -629,3 +629,24 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   .issue-body { padding: var(--s5) var(--s4); }
   .auth-guest { padding: 0 var(--s2); }
 }
+
+/* ---------------------------------------------------------------- the form side's ground
+   The first floor as a printed plan, fine lines in the theme's ink (tools/build_plan_art.py
+   draws it from the map's own geometry): the spine and the wings D to I run down the right
+   of the sheet, the form lies on it like a card on a drawing. A wash of paper under the form
+   keeps the lines from under its words. Nothing moves; on narrow screens it is left out. */
+@media (min-width: 1024px) {
+  .auth-panel { position: relative; isolation: isolate; overflow: hidden; }
+  .auth-panel::before, .auth-panel::after { content: ""; position: absolute; pointer-events: none; }
+  .auth-panel::before {
+    z-index: -2; top: -14%; bottom: -14%; right: -2%; aspect-ratio: 1079 / 3125;
+    background: color-mix(in srgb, var(--ink) 15%, transparent);
+    -webkit-mask: url(/static/img/plan-floor1.svg) center / contain no-repeat;
+    mask: url(/static/img/plan-floor1.svg) center / contain no-repeat;
+  }
+  .auth-panel::after {
+    z-index: -1; inset: 0;
+    background: radial-gradient(closest-side, var(--paper) 55%, color-mix(in srgb, var(--paper) 0%, transparent))
+                50% 50% / min(720px, 92%) 100% no-repeat;
+  }
+}
