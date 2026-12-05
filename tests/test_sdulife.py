@@ -578,10 +578,10 @@ def test_the_way_to_sdu_life_goes_through_the_building_and_out_by_a_door():
     assert r["steps"][-1].endswith("SDU Life Centre is the building in front of you.")
     assert len(r["step_floors"]) == len(r["steps"]) and r["legs"][-1]["outside"] is True
     # the other door is offered, and picking it gives that way
-    assert [a["via"] for a in r["alternatives"]] == ["west exit beside Doner House"]
+    assert [a["via"] for a in r["alternatives"]] == ["west exit beside Doner House", "exit at the south end of Block I"]
     other = main.index.directions("SDU-LIFE", "D103", "west exit beside Doner House")
     assert "Go out by the west exit beside Doner House." in other["steps"]
-    assert [a["via"] for a in other["alternatives"]] == ["west entrance by Block G"]
+    assert [a["via"] for a in other["alternatives"]] == ["west entrance by Block G", "exit at the south end of Block I"]
 
 
 def test_a_hall_in_another_building_is_found_and_reached():

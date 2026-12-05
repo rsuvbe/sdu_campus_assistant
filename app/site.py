@@ -44,6 +44,11 @@ BUILDINGS = [
           "say": ["Outside, walk west to the drive.",
                   "Turn left and follow the drive south, past the sports grounds.",
                   "At the end of the drive turn right: SDU Life Centre is the building in front of you."]},
+         # the door at the south end of Block I's corridor opens onto the drive to SDU Life Centre
+         {"exit": "exit at the south end of Block I",
+          "walk": [(477, 813), (388, 817), (262, 817), (262, 837)],
+          "say": ["Outside, turn right and walk west along the drive.",
+                  "SDU Life Centre is the building on your left."]},
      ]},
     {"code": "STUDENT-HOUSE", "label": "Student House", "sub": "dormitory, 1/2", "spoken": "the Student House",
      "aliases": ["student house", "dormitory", "dorm", "hostel", "общежитие", "общага", "жатақхана"],
