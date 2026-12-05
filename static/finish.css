@@ -184,13 +184,7 @@
   .auth-tabs button { position: relative; z-index: 1; }
   .auth-tabs button[aria-selected="true"] { background: none; box-shadow: none; }
 }
-/* the side with the forms: fine columns ruled across the page, like a printed sheet */
-.auth-panel {
-  background-color: var(--paper);
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px);
-  background-size: 25% 100%;
-  background-position: -1px 0;
-}
+.auth-panel { background-color: var(--paper); }
 .auth-stack > * { animation: settle 520ms var(--soft) both; }
 .auth-stack > :nth-child(2) { animation-delay: 90ms; }
 /* the line on the photo rises in, then what it says */
@@ -589,7 +583,6 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
    One form, one way in for visitors under it, nothing that repeats the tabs. The form side
    is paper with the plan on it; the photo carries no grid. */
 .entrance-tools { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
-.auth-panel { background-image: none; }
 @media (min-width: 1024px) {
   /* the form held in the middle of its half, level with the photo's composition */
   .auth-panel { align-items: center; min-height: 100svh; padding-block: var(--s8); }
@@ -651,48 +644,27 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
 }
 
 /* ---------------------------------------------------------------- the seam, softened (wide screens)
-   The photo takes a little more of the page and does not stop at a hard line. In the light
-   themes it ends in a short feather into the paper (a long fade from a night photo into white
-   only makes a grey band). In the dark theme, where photo and ground are both night, it runs on
-   under the form's side, goes out of focus and dissolves. The form begins where the edge ends. */
+   One edge in every theme: the photo takes a little more of the page, goes out of focus
+   towards its edge (a blurred copy of itself under the same mask: a backdrop filter would
+   ignore the mask and leave a line) and dissolves into the ground over a short eased fade,
+   short enough that a night photo meeting pale paper makes no grey band. */
 @media (min-width: 1024px) {
-  .auth { --fade: 48px; grid-template-columns: minmax(0, 11fr) minmax(480px, 10fr); }
+  .auth { --fade: clamp(72px, 5.5vw, 110px); grid-template-columns: minmax(0, 11fr) minmax(480px, 10fr); }
   .entrance {
     z-index: 1; margin-right: calc(var(--fade) * -1);
     padding-right: calc(clamp(24px, 3.4vw, 56px) + var(--fade));
-    -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .55) calc(100% - var(--fade)), transparent);
-    mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .55) calc(100% - var(--fade)), transparent);
+    -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 1.6), rgba(0, 0, 0, .8) calc(100% - var(--fade)),
+      rgba(0, 0, 0, .35) calc(100% - var(--fade) * .45), transparent);
+    mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 1.6), rgba(0, 0, 0, .8) calc(100% - var(--fade)),
+      rgba(0, 0, 0, .35) calc(100% - var(--fade) * .45), transparent);
   }
   .auth-panel { padding-left: calc(var(--fade) + clamp(24px, 2.6vw, 48px)); }
-  .entrance-haze { display: none; }
-}
-/* the dark theme: a long edge, the photo blurring as it goes (a blurred copy of the photo
-   itself, under the same mask: no backdrop filter, which ignores the mask and leaves a line) */
-@media (min-width: 1024px) {
-  :root[data-theme="dark"] .auth { --fade: clamp(120px, 9vw, 200px); }
-  :root[data-theme="dark"] .entrance {
-    -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2),
-      rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7), rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
-    mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2),
-      rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7), rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
-  }
-  :root[data-theme="dark"] .entrance-haze { display: block; }
-}
-@media (min-width: 1024px) and (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .auth { --fade: clamp(120px, 9vw, 200px); }
-  :root:not([data-theme]) .entrance {
-    -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2),
-      rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7), rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
-    mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2),
-      rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7), rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
-  }
-  :root:not([data-theme]) .entrance-haze { display: block; }
 }
 .entrance-haze {
   position: absolute; inset: -30px; z-index: -2; pointer-events: none;
   background: url(/static/img/sdu-entrance-night.jpg) 50% 42% / cover no-repeat;
-  filter: blur(18px) saturate(1.1);
-  -webkit-mask: linear-gradient(to right, transparent calc(100% - var(--fade, 0px) * 2.6 - 30px), #000 calc(100% - var(--fade, 0px) * 1.1 - 30px));
-  mask: linear-gradient(to right, transparent calc(100% - var(--fade, 0px) * 2.6 - 30px), #000 calc(100% - var(--fade, 0px) * 1.1 - 30px));
+  filter: blur(16px) saturate(1.1);
+  -webkit-mask: linear-gradient(to right, transparent calc(100% - var(--fade, 0px) * 3 - 30px), #000 calc(100% - var(--fade, 0px) * 1.3 - 30px));
+  mask: linear-gradient(to right, transparent calc(100% - var(--fade, 0px) * 3 - 30px), #000 calc(100% - var(--fade, 0px) * 1.3 - 30px));
 }
 @media (max-width: 1023px) { .entrance-haze { display: none; } }
