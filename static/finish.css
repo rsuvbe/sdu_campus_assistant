@@ -661,3 +661,62 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(to top, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .5) 30%, rgba(0, 0, 0, .18) 52%, transparent 68%);
 }
+
+/* ================================================================ audit fixes (2026-12-05) */
+
+/* the map's bar: hidden parts of the account stay hidden whatever display a rule gives them */
+.account [hidden] { display: none !important; }
+
+/* the timetable on a phone: a day's classes stay under the sticky column of hours when the
+   week is scrolled sideways (each day column keeps its own stacking, below the hours) */
+.sch-col { isolation: isolate; }
+
+/* the error pages speak as the sign-in does: the code set large in the display serif, a plain
+   title and the ways on, over the faint plan of the first floor; no card, no band */
+.error-main { position: relative; isolation: isolate; overflow: hidden; }
+.error-main::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: -10%; bottom: -10%; right: -4%; aspect-ratio: 1079 / 3125;
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  -webkit-mask: url(/static/img/plan-floor1.svg?v=2) center / contain no-repeat;
+  mask: url(/static/img/plan-floor1.svg?v=2) center / contain no-repeat;
+}
+.error-card { max-width: 560px; background: none; border: 0; box-shadow: none; }
+.error-body-in { display: grid; gap: var(--s4); }
+.error-text { gap: var(--s3); }
+.error-code {
+  font-family: var(--display); font-weight: 400; font-size: clamp(5rem, 3rem + 8vw, 9rem);
+  line-height: .85; letter-spacing: -0.02em; color: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.error-card h1 {
+  font-family: var(--display); font-weight: 400; text-transform: uppercase;
+  font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); line-height: 1.02; letter-spacing: .005em;
+}
+.error-card .auth-lead { margin: 0; max-width: 46ch; font-size: var(--t-16); }
+.error-actions { margin-top: var(--s2); }
+.error-actions a { text-decoration: none; }
+@media (max-width: 767px) { .error-main::before { display: none; } }
+
+/* the university's news on a phone: compact rows with a small picture on the right, so a
+   screen shows four or five stories instead of one (NN/g on list thumbnails) */
+@media (max-width: 639px) {
+  .news .news-link {
+    display: grid; grid-template-columns: minmax(0, 1fr) 88px; column-gap: var(--s3); row-gap: 6px;
+    align-items: start; padding: var(--s4) 0;
+  }
+  .news .news-text b { grid-column: 1; grid-row: 1; font-size: 1rem; line-height: 1.25; }
+  .news .news-pic { grid-column: 2; grid-row: 1 / span 3; width: 88px; max-width: none; aspect-ratio: 1; }
+  .news .news-excerpt {
+    grid-column: 1; grid-row: 2; margin: 0; font-size: var(--t-13);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .news .news-date { grid-column: 1; grid-row: 3; }
+}
+
+/* the admin tabs on a phone: one line that scrolls sideways, as the directory's filters do,
+   instead of a tab wrapping onto a line of its own */
+@media (max-width: 639px) {
+  .adm-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .adm-tabs::-webkit-scrollbar { display: none; }
+  .adm-tabs .chip { flex: 0 0 auto; white-space: nowrap; }
+}

@@ -105,6 +105,10 @@ async function loadHeader() {
     who.classList.toggle("pass", visitor);
     who.title = visitor ? t("Looking around without an account") : user.email;
     $("#signout-label").textContent = visitor ? t("Sign in") : t("Sign out");
+    // an account holder's bar is the same as on every other page: the profile, where signing
+    // out also is; the name and the sign-out button stay for a visitor, whose only way in it is
+    who.hidden = !visitor;
+    $("#signout").hidden = !visitor;
     // the profile: a tab on a phone (#profile-link), an icon by the account on a laptop
     const news = !visitor && user.reports_unread > 0;   // US27: a dot when a report moved on since it last looked
     document.querySelectorAll("[data-profile]").forEach((link) => {
