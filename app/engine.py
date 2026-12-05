@@ -1173,7 +1173,7 @@ class CampusIndex:
             exits = {ex["name"]: k for k, ex in self.router.exits.items()}
             door = self.router.place("exit", exits.get(spot[0]["ways"][0]["exit"], ""))
             if door:
-                return {**door, "label": t(spot[0].get("spoken", spot[0]["label"]))}, None
+                return {**door, "label": t(spot[0].get("spoken", spot[0]["label"])), "spot": spot[0]["code"]}, None
         answer = self._search(raw, None)
         place = self._place_of(answer)
         return place, (None if place else answer)

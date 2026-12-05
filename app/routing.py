@@ -961,7 +961,12 @@ class Router:
             return (end_room is not None and k < len(legs) and legs[k]["kind"] in ("room", "open")
                     and legs[k]["nodes"][-1] == end["node"])
 
-        if start["kind"] == "exit":
+        if start.get("spot"):
+            # a place inside by a door (the Wi-Fi Zone in the main lobby): already in, not coming in
+            say(t("Start at {place}.", place=start["label"]))
+            name = start["label"].removeprefix("the ")
+            signs.append({"icon": "door", "text": name[0].upper() + name[1:]})
+        elif start["kind"] == "exit":
             if start["key"] == MAIN_ENTRANCE:
                 say(t("Come in through the main entrance into the main lobby."))
                 signs.append({"icon": "entrance", "text": t("Main entrance")})

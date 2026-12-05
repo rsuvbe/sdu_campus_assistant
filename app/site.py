@@ -103,7 +103,9 @@ SPOTS = [
      "spoken": "the Wi-Fi Zone",
      "aliases": ["wi-fi zone", "wifi zone", "wi fi zone", "wi-fi", "wifi", "wi fi", "вай-фай зона",
                  "вайфай зона", "вай фай зона", "вайфай", "shanyraq zone", "shanyraq", "shaniraq zone",
-                 "шанырак", "шанырак зона", "шаңырақ", "шаңырақ зона"],
+                 "шанырак", "шанырак зона", "шаңырақ", "шаңырақ зона",
+                 # "от вай-фай зоны", "из шанырак зоны": the start of a Russian question
+                 "вай-фай зоны", "вайфай зоны", "вай фай зоны", "wi-fi зоны", "wifi зоны", "шанырак зоны"],
      "about": "The Wi-Fi Zone, also called Shanyraq Zone, is the round area in the main lobby (Block C), "
               "just inside the main entrance.",
      "ways": [{"exit": "main entrance by the lobby", "inside": True,

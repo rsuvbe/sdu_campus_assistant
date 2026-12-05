@@ -110,3 +110,27 @@ def test_the_wi_fi_zone_is_a_start_too(visitor, lang, start):
     visitor.cookies.set("sdu-lang", lang)
     r = visitor.get("/api/route", params={"to": "D103", "from": start}).json()
     assert r["kind"] == "route", (lang, start)
+
+
+@pytest.mark.parametrize("lang, start, first", [
+    ("en", "Wi-Fi zone", "Start at the Wi-Fi Zone."),
+    ("ru", "Wi-Fi зона", "Отправная точка: Wi-Fi зона."),
+    ("kk", "шаңырақ", "Бастау нүктесі: Wi-Fi аймағы."),
+])
+def test_from_the_wi_fi_zone_you_are_already_inside(visitor, lang, start, first):
+    """The Wi-Fi Zone is in the main lobby: the walk from it doesn't begin by coming in."""
+    visitor.cookies.set("sdu-lang", lang)
+    r = visitor.get("/api/route", params={"to": "D103", "from": start}).json()
+    assert r["steps"][0] == first
+
+
+@pytest.mark.parametrize("q", ["from the wi-fi zone to D103", "от вай-фай зоны до D103", "шаңырақ зонадан D103-ке"])
+def test_a_question_from_the_wi_fi_zone_starts_there(visitor, q):
+    a = visitor.get("/api/search", params={"q": q}).json()
+    assert (a.get("directions") or a)["steps"][0] != "Come in through the main entrance into the main lobby."
+    assert "Wi-Fi" in (a.get("directions") or a)["steps"][0]
+
+
+def test_from_the_main_entrance_you_still_come_in(visitor):
+    r = visitor.get("/api/route", params={"to": "D103", "from": "main entrance"}).json()
+    assert r["steps"][0] == "Come in through the main entrance into the main lobby."
