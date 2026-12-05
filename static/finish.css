@@ -196,7 +196,9 @@
 /* the line on the photo rises in, then what it says */
 .entrance-more { animation: settle 700ms var(--soft) 340ms both; }
 /* the photo keeps breathing, very slowly */
-.entrance-photo { animation: arrive 1400ms var(--ease) both, drift 40s ease-in-out 1.4s infinite alternate; }
+/* the photo fades in once and then holds still: scaling it under the seam's mask redraws it every frame */
+.entrance-photo { animation: photo-in 900ms var(--soft) both; }
+@keyframes photo-in { from { opacity: 0; } }
 
 /* ---------------------------------------------------------------- between pages */
 /* moving from page to page (map, timetable, profile) cross-fades instead of flashing white */
@@ -641,8 +643,8 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   .auth-panel::before {
     z-index: -2; top: -14%; bottom: -14%; right: -2%; aspect-ratio: 1079 / 3125;
     background: color-mix(in srgb, var(--ink) 15%, transparent);
-    -webkit-mask: url(/static/img/plan-floor1.svg) center / contain no-repeat;
-    mask: url(/static/img/plan-floor1.svg) center / contain no-repeat;
+    -webkit-mask: url(/static/img/plan-floor1.svg?v=2) center / contain no-repeat;
+    mask: url(/static/img/plan-floor1.svg?v=2) center / contain no-repeat;
   }
   .auth-panel::after {
     z-index: -1; inset: 0;
@@ -663,13 +665,23 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
     z-index: 1; margin-right: calc(var(--fade) * -1);
     padding-right: calc(clamp(24px, 3.4vw, 56px) + var(--fade));
     -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2),
-      rgba(0, 0, 0, .82) calc(100% - var(--fade) * 1.45), rgba(0, 0, 0, .45) calc(100% - var(--fade) * .9),
-      rgba(0, 0, 0, .15) calc(100% - var(--fade) * .4), transparent);
+      rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2), rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7),
+      rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
     mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2),
-      rgba(0, 0, 0, .82) calc(100% - var(--fade) * 1.45), rgba(0, 0, 0, .45) calc(100% - var(--fade) * .9),
-      rgba(0, 0, 0, .15) calc(100% - var(--fade) * .4), transparent);
+      rgba(0, 0, 0, .9) calc(100% - var(--fade) * 1.2), rgba(0, 0, 0, .55) calc(100% - var(--fade) * .7),
+      rgba(0, 0, 0, .18) calc(100% - var(--fade) * .3), transparent);
   }
-  /* the ruled columns on the photo end before the fade, not inside it */
-  .entrance::after { right: calc(var(--fade) * 1.2); }
+  /* the ruled columns on the photo end before the softening begins */
+  .entrance::after { right: calc(var(--fade) * 2.2); }
+  /* towards its edge the photo goes out of focus, more and more, like frosted glass,
+     and only then dissolves: a soft edge instead of a grey wash */
+  .entrance-haze {
+    position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--fade) * 2.6); z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(22px) saturate(1.15); backdrop-filter: blur(22px) saturate(1.15);
+    -webkit-mask: linear-gradient(to right, transparent, #000 55%);
+    mask: linear-gradient(to right, transparent, #000 55%);
+  }
   .auth-panel { padding-left: calc(var(--fade) + clamp(16px, 2vw, 40px)); }
 }
+@media (max-width: 1023px) { .entrance-haze { display: none; } }

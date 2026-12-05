@@ -333,6 +333,9 @@ $("#auth-form").addEventListener("submit", submit);
 $("#guest").addEventListener("click", enterAsVisitor);
 $("#email").addEventListener("input", () => { checkEmail(false); checkPassword(); });
 $("#email").addEventListener("blur", () => checkEmail(true));
+// a browser's autofill sends no input event: look again once it has filled the form in
+$("#email").addEventListener("change", () => checkEmail(false));
+[300, 1200].forEach((ms) => setTimeout(() => { if ($("#email").value) checkEmail(false); }, ms));
 $("#password").addEventListener("input", checkPassword);
 $("#full_name").addEventListener("input", () => checkName(false));
 $("#full_name").addEventListener("blur", () => { if ($("#full_name").value.trim()) checkName(true); });
