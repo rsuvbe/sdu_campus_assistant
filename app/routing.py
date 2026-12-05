@@ -462,8 +462,14 @@ class Router:
         # one (its entrance, its staircase, its desks, the doors along the foyer)
         # is also joined straight to the rest of it wherever nothing stands between
         for hall in ("lobby", "foyer", "west"):
+            # on the open floor west of the corridor, a staircase, a lift or a door out is
+            # walked to straight across the floor too, like a room, not round by the corridor
+            # (not one that comes up inside a room, as the canteen stairs do on floor 3)
+            def on_open_floor(node):
+                return not any(shape.contains((node["x"], node["y"])) for shape in geo.shapes)
             places = [n for n, node in self.nodes.items() if node["floor"] == floor and node.get("zone") == hall
-                      and (hall != "west" or node["kind"] == "room")]
+                      and (hall != "west" or node["kind"] == "room"
+                           or (node["kind"] in ("stairs", "exit") + STEP_FREE_LINKS and on_open_floor(node)))]
             for k, a in enumerate(places):
                 for b in places[k + 1:]:
                     pa, pb = self._pt(a), self._pt(b)

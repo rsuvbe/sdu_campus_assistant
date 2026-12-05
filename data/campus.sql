@@ -159,7 +159,7 @@ INSERT INTO "landmarks" VALUES('STAIRS_E1','E-1','stairwell at the far end of th
 INSERT INTO "landmarks" VALUES('STAIRS_F1','F-1','stairwell at the far end of the Block F wing','stairs',715.0,293.0);
 INSERT INTO "landmarks" VALUES('STAIRS_G1','G-1','stairwell at the far end of the Block G wing','stairs',722.0,692.0);
 INSERT INTO "landmarks" VALUES('STAIRS_H1','H-1','stairwell at the far end of the Block H wing','stairs',737.0,1103.0);
-INSERT INTO "landmarks" VALUES('STAIRS_CANTEEN1','F-1','Red Canteen staircase','stairs',236.0,493.0);
+INSERT INTO "landmarks" VALUES('STAIRS_CANTEEN1','F-1','Red Canteen staircase','stairs',236.0,401.0);
 INSERT INTO "landmarks" VALUES('STAIRS_CANTEEN3','F-3','Red Canteen staircase','stairs',215.0,348.0);
 INSERT INTO "landmarks" VALUES('STAIRS_CANTEEN_N2','F-2','north Red Canteen staircase','stairs',166.0,189.0);
 INSERT INTO "landmarks" VALUES('STAIRS_CANTEEN_N3','F-3','north Red Canteen staircase','stairs',169.0,201.0);
@@ -822,8 +822,8 @@ INSERT INTO "rooms" VALUES('F-1-RESTROOM-F','F-1','RESTROOM-F','Restroom','WC','
 INSERT INTO "rooms" VALUES('F-1-STAFF-RESTROOM-F','F-1','STAFF-RESTROOM-F','Staff restroom','WC_STAFF','MAIN','fire_plan',448.0,324.0,NULL,1,NULL,NULL,'Staff restroom');
 INSERT INTO "rooms" VALUES('G-1-RESTROOM-G','G-1','RESTROOM-G','Restroom','WC','MAIN','fire_plan',446.0,600.0,NULL,1,NULL,NULL,'Restroom');
 INSERT INTO "rooms" VALUES('G-1-STAFF-RESTROOM-G','G-1','STAFF-RESTROOM-G','Staff restroom','WC_STAFF','MAIN','fire_plan',456.0,719.0,NULL,1,NULL,NULL,'Staff restroom');
-INSERT INTO "rooms" VALUES('F-1-TABLE-TENNIS','F-1','TABLE-TENNIS','Table tennis','SPORT','MAIN','fire_plan',195.0,430.0,NULL,1,NULL,NULL,'Sports and games');
-INSERT INTO "rooms" VALUES('F-1-AY-MARKET','F-1','AY-MARKET','Ay Market','SHOP','MAIN','fire_plan',303.0,412.0,NULL,1,NULL,NULL,'Shop');
+INSERT INTO "rooms" VALUES('F-1-TABLE-TENNIS','F-1','TABLE-TENNIS','Table tennis','SPORT','MAIN','fire_plan',195.0,455.0,NULL,1,NULL,NULL,'Sports and games');
+INSERT INTO "rooms" VALUES('F-1-AY-MARKET','F-1','AY-MARKET','Ay Market','SHOP','MAIN','fire_plan',303.0,437.0,NULL,1,NULL,NULL,'Shop');
 INSERT INTO "rooms" VALUES('D-1-ADVISING-DESK','D-1','ADVISING-DESK','Advising Desk','OFFICE','MAIN','fire_plan',381.0,795.0,NULL,1,NULL,NULL,'Office');
 INSERT INTO "rooms" VALUES('I-1-I112','I-1','I112','I112','SPEC','ENG','sketch',293.0,988.5,NULL,1,NULL,NULL,'Freedom Experts Workshop');
 CREATE TABLE service_aliases (

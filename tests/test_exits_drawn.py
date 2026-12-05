@@ -39,3 +39,25 @@ def test_the_map_moves_marks_apart_and_makes_doors_pressable():
     assert "marks that would sit on one another" in APP_JS
     assert "startFromExit(lm)" in APP_JS and "state.pendingStart" in APP_JS
     assert 'class: "passage"' in APP_JS
+
+
+def _box(code):
+    r = next(r for r in campus_map.floors[1]["rooms"] if r["code"] == code)
+    xs, ys = [p[0] for p in r["points"]], [p[1] for p in r["points"]]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def test_the_canteen_staircase_stands_against_the_cafeteria_with_table_tennis_in_front():
+    stairs = next(lm for lm in campus_map.floors[1]["landmarks"] if lm["name"] == "Red Canteen staircase")
+    cafeteria, tennis = _box("CAFETERIA"), _box("TABLE-TENNIS")
+    assert cafeteria[3] < stairs["y"] < tennis[2]
+    assert stairs["y"] - 13 - cafeteria[3] < 15            # right against the cafeteria's south wall
+    assert tennis[0] <= stairs["x"] <= tennis[1]            # and table tennis in front of it
+
+
+def test_from_the_west_entrance_the_canteen_stairs_are_straight_across_the_floor():
+    r = index.directions("Red Canteen 3rd floor", "west entrance by Block G")
+    leg = r["legs"][0]["points"]
+    length = sum(math.dist(a, b) for a, b in zip(leg, leg[1:]))
+    assert length < 400                                     # it went round by the corridor: about 580
+    assert max(p[0] for p in leg) < campus_map.floors[1]["spines"][0]["x"] - 100
