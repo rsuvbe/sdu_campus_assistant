@@ -177,14 +177,14 @@ TRIP_RES = [
     # the destination first: "how do I get to Red Hall from D217", "way to the library from G108"
     re.compile(r"(?:\bget\s+to|\bgo\s+to|\bwalk\s+to|\bway\s+to|\breach|\bfind|\bto)\s+(?P<b>.+?)\s+from\s+(?P<a>.+)$"),
     re.compile(r"^(?P<b>[^,]+?)\s+from\s+(?P<a>[^,]+)$"),
-    re.compile(r"(?:^|\s)(?:в|во|до|к|ко)\s+(?P<b>.+?)\s+(?:из|от)\s+(?P<a>.+)$"),
+    re.compile(r"(?:^|\s)(?:в|во|до|к|ко|на)\s+(?P<b>.+?)\s+(?:из|от)\s+(?P<a>.+)$"),
     re.compile(r"^(?:route|directions|way)?\s*:?\s*(?P<a>[^,]+?)\s*(?:->|→|=>|—>|–>)\s*(?P<b>.+)$"),
     re.compile(r"\b(?:i'?m|i am|we'?re|we are)\s+(?:in|at|near|by|next to)\s+(?P<a>.+?)\s*[,.;]?\s*"
                r"(?:where(?:'s|\s+is)|how\s+(?:do|can|should)\s+i\s+get\s+to|how\s+to\s+get\s+to|"
                r"how\s+to\s+find|take\s+me\s+to|get\s+to)\s+(?P<b>.+)$"),
     re.compile(r"\bя\s+(?:в|во|у|около|возле|рядом с)\s+(?P<a>.+?)\s*[,.;]?\s*"
                r"(?:где|как\s+(?:пройти|дойти|попасть|добраться)(?:\s+(?:в|во|до|к|ко))?)\s+(?P<b>.+)$"),
-    re.compile(r"(?:^|\s)(?:из|от)\s+(?P<a>.+?)\s+(?:в|во|до|к|ко)\s+(?P<b>.+)$"),
+    re.compile(r"(?:^|\s)(?:из|от)\s+(?P<a>.+?)\s+(?:в|во|до|к|ко|на)\s+(?P<b>.+)$"),
 ]
 # A question that asks for the way, not only the place: it gets the walk from
 # the main entrance, which is where a route starts unless told otherwise (US14).
@@ -1215,6 +1215,9 @@ class CampusIndex:
         if not m:
             return None
         frm, to = m.group("a"), m.group("b")
+        outside = self._grounds_trip(frm, to, now, step_free)
+        if outside:
+            return outside
         answer = self._search(PLACE_FILLER_RE.sub("", to.strip()), now)
         dest = self._place_of(answer)
         if not dest:
@@ -1238,6 +1241,40 @@ class CampusIndex:
                                 else self.router.route(origin, dest))
         if note:
             answer["directions"]["note"] = " ".join(filter(None, [note, answer["directions"].get("note")]))
+        return answer
+
+    def _grounds_trip(self, frm: str, to: str, now: datetime | None, step_free: bool = False) -> dict | None:
+        """A trip with a place of the grounds at one end ("from SDU Life to D103",
+        "from D103 to the sports ground", "from the dorm to SDU Life"): the
+        destination's card with the same walk GET /api/route gives, so the search
+        box and the card's "Starting from" agree. None when neither end is outside."""
+        from .site import find_place
+        dest_words = PLACE_FILLER_RE.sub("", to.strip())
+        start_site = self._grounds_place(frm)
+        dest_site = find_place(dest_words)
+        if not start_site and not (dest_site and "outline" in dest_site[0]):
+            return None     # both inside (a spot like the Wi-Fi Zone is inside): the usual trip
+        answer = self._site_answer(dest_words) if dest_site else self._search(dest_words, now)
+        if not dest_site and not self._place_of(answer):
+            return None
+        route = self.directions(dest_words, frm, step_free=step_free)
+        if route.get("kind") == "route_error":
+            if start_site:
+                return None
+            # the start isn't a place we know: from the main entrance, and say so
+            route = self.directions(dest_words, None, step_free=step_free)
+            if route.get("kind") == "route_error":
+                return None
+            note = t("I couldn't tell where \u201c{start}\u201d is, so the route starts at the main entrance. "
+                     "Pick your start under the route to change it.", start=frm.strip(" ,.?"))
+            route["note"] = " ".join(filter(None, [note, route.get("note")]))
+        if answer.get("several"):
+            # the walk went to the nearest of them: the card is that one
+            key = (route.get("to") or {}).get("code")
+            room = next((r for r in self.rooms if r["room_number"] == key), None)
+            if room:
+                answer = self._room_or_service(room, now)
+        answer["directions"] = route
         return answer
 
     def step_free_route(self, origin: dict, dest: dict) -> dict:
@@ -1299,6 +1336,8 @@ class CampusIndex:
         # a start outside: a building or field of the grounds ("from SDU Life Centre")
         start_site = self._grounds_place(frm)
         if start_site:
+            if found and "outline" not in found[0]:
+                return self.grounds_to_spot(start_site, found[0])
             if found:
                 return self.grounds_route(start_site, found[0])
             dest_answer = self._search(PLACE_FILLER_RE.sub("", (to or "").strip()), None)
@@ -1429,6 +1468,32 @@ class CampusIndex:
                 "legs": legs, "floors": floors, "alternatives": [],
                 "summary": t("From {start} to {place}, in by {door}.", start=t(start["label"]),
                              place=dest["label"], door=door["label"])}
+
+    def grounds_to_spot(self, start: dict, spot: dict) -> dict:
+        """From a place of the grounds to a spot of the main building (the Wi-Fi Zone):
+        in by the door its way names, then the few steps inside to it."""
+        exits = {ex["name"]: key for key, ex in self.router.exits.items()}
+        way = next((w for w in spot["ways"] if self.router.place("exit", exits.get(w["exit"], ""))), None)
+        if not way:
+            return {"kind": "route_error", "title": t("I couldn't find a way to {place}", place=t(spot["label"])),
+                    "summary": t("None of its doors is on the plans."), "suggestions": []}
+        door = self.router.place("exit", exits[way["exit"]])
+        route = self.grounds_in_route(start, door)
+        if route.get("kind") == "route_error":
+            return route
+        target = self._place_map(spot)
+        node = self.router.nodes[door["node"]]
+        said = [t(step) for step in way["say"]]
+        spoken = t(spot.get("spoken", spot["label"]))
+        return {**route,
+                "to": {"kind": "place", "label": t(spot["label"]), "floor": 1, "x": target["x"], "y": target["y"],
+                       "code": spot["code"]},
+                "steps": list(route["steps"]) + said, "step_floors": list(route["step_floors"]) + [1] * len(said),
+                "legs": list(route["legs"]) + [{"floor": 1, "points": [[node["x"], node["y"]],
+                                                                       [target["x"], target["y"]]], "outside": False}],
+                "signs": list(route["signs"]) + [{"icon": "door", "text": t(spot["label"])}],
+                # the door in is the one nearest the start, said in the steps; not the spot's own
+                "summary": t("From {start} to {place}.", start=t(start["label"]), place=spoken)}
 
     @staticmethod
     def _bad_start(frm: str | None, failed: dict | None) -> dict:
