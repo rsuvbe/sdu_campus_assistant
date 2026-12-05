@@ -87,3 +87,26 @@ def test_from_a_place_of_the_grounds_into_a_room_goes_in_by_the_nearest_door(vis
 def test_starting_where_you_are_going(visitor):
     r = visitor.get("/api/route", params={"to": "Sports ground", "from": "sports ground"}).json()
     assert r["steps"] == ["You're already at Sports ground."]
+
+
+# ------------------------------------------------------------- in every language
+@pytest.mark.parametrize("lang, start, to", [
+    ("ru", "Студенческий дом", "D103"), ("ru", "студенческий дом", "Спортплощадка"),
+    ("ru", "D103", "Студенческий дом"), ("ru", "Спортплощадка", "Студенческий дом"),
+    ("kk", "Студенттер үйі", "D103"), ("kk", "D103", "Студенттер үйі"),
+    ("kk", "Спорт алаңы", "Студенттер үйі"), ("kk", "спорт аланы", "SDU Life Centre"),
+    ("en", "Student House", "D103"), ("en", "sports ground", "SDU Life Centre"),
+])
+def test_a_place_is_understood_by_the_name_the_site_shows_it_by(visitor, lang, start, to):
+    """In Russian and Kazakh the interface calls the Student House «Студенческий дом» and
+    «Студенттер үйі»: typed back as a start or a destination, they are understood."""
+    visitor.cookies.set("sdu-lang", lang)
+    r = visitor.get("/api/route", params={"to": to, "from": start}).json()
+    assert r["kind"] == "route", (lang, start, to)
+
+
+@pytest.mark.parametrize("lang, start", [("en", "Wi-Fi zone"), ("ru", "Wi-Fi зона"), ("kk", "шаңырақ")])
+def test_the_wi_fi_zone_is_a_start_too(visitor, lang, start):
+    visitor.cookies.set("sdu-lang", lang)
+    r = visitor.get("/api/route", params={"to": "D103", "from": start}).json()
+    assert r["kind"] == "route", (lang, start)

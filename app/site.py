@@ -155,10 +155,29 @@ def _words(text: str) -> str:
     return " " + " ".join(text.casefold().replace("?", " ").replace(",", " ").split()) + " "
 
 
+def translated_names(b: dict) -> set[str]:
+    """A place's name as the site shows it in Russian and Kazakh ("Студенческий дом",
+    "Студенттер үйі"), from the translation files, so what the interface calls a place
+    is understood when it is typed back; Kazakh also with н for ң, as a Kazakh
+    question is read (app/questions/kk.py)."""
+    from .i18n import LANGS, _load
+    names = set()
+    for lang in LANGS:
+        if lang == "en":
+            continue
+        strings = {**_load(lang)["pages"], **_load(lang)["script"], **_load(lang)["answers"]}
+        for text in (b["label"], b.get("spoken")):
+            said = strings.get(text) if text else None
+            if isinstance(said, str) and said:
+                names.add(" ".join(said.casefold().split()))
+                names.add(" ".join(said.casefold().replace("ң", "н").split()))
+    return names
+
+
 def find_place(text: str) -> tuple[dict, str | None] | None:
     """The building or spot a question names ("SDU Life", "общежитие", "Wi-Fi
-    zone"), with the hall in it it named ("Blue Hall"), or None. A code ("SDU-LIFE")
-    names it too."""
+    zone", "Студенческий дом"), with the hall in it it named ("Blue Hall"), or
+    None. A code ("SDU-LIFE") names it too."""
     key = _words(text)
     for b in BUILDINGS + SPOTS:
         if text.strip().upper() == b["code"]:
@@ -166,7 +185,7 @@ def find_place(text: str) -> tuple[dict, str | None] | None:
         for name, hall in b.get("halls", {}).items():
             if f" {name} " in key:
                 return b, hall
-        if any(f" {a} " in key for a in b["aliases"]):
+        if any(f" {a} " in key for a in [*b["aliases"], *translated_names(b)]):
             return b, None
     return None
 

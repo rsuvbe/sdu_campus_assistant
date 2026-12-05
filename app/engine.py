@@ -1165,6 +1165,15 @@ class CampusIndex:
         for exit_id, ex in self.router.exits.items():
             if key in (normalize(ex["name"]), normalize("the " + ex["name"])):
                 return self.router.place("exit", exit_id), None
+        # a spot of the main building the plans draw without a room (the Wi-Fi Zone, in
+        # the main lobby): the walk starts at the door it is by, under the spot's name
+        from .site import find_place
+        spot = find_place(raw)
+        if spot and "outline" not in spot[0] and spot[0].get("ways"):
+            exits = {ex["name"]: k for k, ex in self.router.exits.items()}
+            door = self.router.place("exit", exits.get(spot[0]["ways"][0]["exit"], ""))
+            if door:
+                return {**door, "label": t(spot[0].get("spoken", spot[0]["label"]))}, None
         answer = self._search(raw, None)
         place = self._place_of(answer)
         return place, (None if place else answer)
@@ -1336,7 +1345,9 @@ class CampusIndex:
         # a start is the place's whole name ("SDU Life Centre", "общежитие", "Sport Hall"),
         # not a phrase that has one of its words in it ("my dorm" is somebody's own)
         b, key = found[0], " ".join(raw.casefold().split())
-        names = {b["code"].casefold(), b["label"].casefold(), *b["aliases"], *b.get("halls", {})}
+        from .site import translated_names
+        names = {b["code"].casefold(), b["label"].casefold(), *b["aliases"], *b.get("halls", {}),
+                 *translated_names(b)}
         return b if key in names else None
 
     @staticmethod
