@@ -13,8 +13,12 @@ Sign up at cloud.oracle.com. A card is asked for to check who you are; the Alway
 resources cost nothing.
 
 The **home region** cannot be changed later, and the free Ampere (ARM) machines are only
-in the home region. Frankfurt (`eu-frankfurt-1`) is the closest large one to Almaty with
-the Vercel site's region (`fra1`, where Neon also is).
+in the home region. Pick it by the database, not by the visitors: every request asks Neon
+several times, so the app should sit next to it. Neon's region is in its console (project >
+Settings) and in the database's host name (`…eu-central-1.aws.neon.tech` = Frankfurt). For
+Frankfurt take Germany Central (Frankfurt); if it has no free ARM machine, Amsterdam or
+Zurich are about 10 ms away. Oracle has no region in Central Asia, and traffic from
+Kazakhstan mostly reaches Europe through Russia anyway.
 
 ## 2. The machine
 
