@@ -510,3 +510,78 @@ def test_the_header_says_who_is_signed_in_on_every_page(visitor, me):
         page = me.get(path).text
         assert 'data-who="account"' in page and '<span class="who-name" data-name="Aidana Serikova"></span>' in page, path
 
+
+
+# ------------------------------------------- a screenshot taken on a phone
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_reader_finds_a_phone_screenshots_pale_blurred_lines_in_a_tall_picture():
+    """On a phone the portal is zoomed out: a line one pixel wide blends with the
+    white (pale yellow) or the hours' blue (grey green), and the table is only a
+    part of a tall screenshot, under the browser and above an empty page. A row
+    line lost to the blur is put back from the even spacing of the hours."""
+    script = """
+      const w = 120, h = 400, data = new Uint8ClampedArray(w * h * 4).fill(255);
+      const put = (x, y, rgb) => { const i = (y * w + x) * 4; data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; };
+      // the hours' column in blue, the table from y 100 to 220
+      for (let y = 100; y <= 220; y++) for (let x = 10; x < 30; x++) put(x, y, [224, 243, 249]);
+      for (const x of [10, 30, 60, 90, 118]) for (let y = 100; y <= 220; y++)
+        put(x, y, x === 10 ? [221, 229, 218] : [233, 233, 209]);
+      for (const y of [100, 120, 140, 160, 200, 220]) for (let x = 10; x <= 118; x++) put(x, y, [240, 243, 226]);
+      // y 180 is lost to the blur; the browser's bar above is dark, the page below empty
+      for (let y = 0; y < 40; y++) for (let x = 0; x < w; x++) put(x, y, [30, 30, 30]);
+      console.log(JSON.stringify(O.findGrid({ width: w, height: h, data })));
+    """
+    g = run_reader(script)
+    assert g["xs"] == [10, 30, 60, 90, 118]
+    assert g["ys"] == [100, 120, 140, 160, 180, 200, 220]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_reader_keeps_the_navy_a_phone_turns_the_course_blue_into():
+    script = """
+      const w = 5, h = 1, data = new Uint8ClampedArray(w * h * 4).fill(255);
+      const put = (x, rgb) => { data[x * 4] = rgb[0]; data[x * 4 + 1] = rgb[1]; data[x * 4 + 2] = rgb[2]; };
+      put(1, [96, 96, 150]);     // a course code on a phone
+      put(3, [220, 240, 250]);   // the header's light blue fill
+      const p = O.prepare({ width: w, height: h, data }, 1);
+      console.log(JSON.stringify([1, 3].map((x) => p.data[x * 4])));
+    """
+    assert run_reader(script) == [0, 255]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_the_reader_puts_right_what_a_blurred_screenshot_misreads():
+    """The closing bracket read as a letter ("12-NI"), INF read as INK in a few
+    cells, a group missed in one hour of two, the house icon's crumbs before a
+    room, and a hall's two rooms read without their comma: the class is still
+    one class, over both hours, in the department the rest of the table says."""
+    grid, words = portal_words(
+        cells={
+            (1, 0): ["INF 304 [04-P]", ": F202"],
+            (1, 1): ["INF 321 [03-P]", ": F204"],
+            (2, 0): ["INK 451 [04-NI]", ": I301"],
+            (4, 2): ["INF 376 [06-FI]", ": F305"],
+            (2, 6): ["INF 304", ": 11101111"],               # 14:30, no group, rooms run together
+            (2, 7): ["INF 304 [01-N]", ": 1110.11"],         # 15:30, the comma read as a dot
+            (5, 6): ["INF 321 [01-N]", "e 1301"],            # Friday, an icon crumb before the room
+            (5, 7): ["INF 321 [01-N]", ": 1301"],
+        },
+        times={0: ("08:30", "09:20"), 1: ("09:30", "10:20"), 6: ("14:30", "15:20"), 7: ("15:30", "16:20")})
+    found = run_reader(f"console.log(JSON.stringify(O.readTable({json.dumps(words)}, {json.dumps(grid)}, 1)))")
+    got = {(c["subject"], c["section"], c["day"], c["start"], c["end"]) for c in found["classes"]}
+    assert ("INF 451", "04-N", 1, "08:30", "09:20") in got
+    assert ("INF 376", "06-P", 3, "10:30", "11:20") in got
+    assert ("INF 304", "01-N", 1, "14:30", "16:20") in got
+    assert ("INF 321", "01-N", 4, "14:30", "16:20") in got
+    assert len(found["classes"]) == 6
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_of_two_readings_the_one_with_real_rooms_wins():
+    script = """
+      const good = [{ room: "F202", section: "04-P" }, { room: "I 301", section: null }];
+      const split = [{ room: "F202", section: "04-P" }, { room: "L011" }, { room: "130" }];
+      console.log(JSON.stringify([O.score(good), O.score(split)]));
+    """
+    good, split = run_reader(script)
+    assert good > split

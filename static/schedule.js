@@ -489,30 +489,52 @@ async function readShot(file) {
     ctx.drawImage(img, 0, 0);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-    const grid = ScheduleOCR.findGrid(pixels);
-    if (!grid) throw new Error(t("no timetable table found in it. Take the screenshot of the portal's Course Schedule, with the whole table in view"));
+    const found0 = ScheduleOCR.findGrid(pixels);
+    if (!found0) throw new Error(t("no timetable table found in it. Take the screenshot of the portal's Course Schedule, with the whole table in view"));
 
-    // small text reads better larger: about 2400 pixels across, by a whole
-    // factor, which keeps every letter's strokes the same width
-    const scale = Math.max(1, Math.min(3, Math.round(2400 / canvas.width)));
-    const ready = ScheduleOCR.prepare(pixels, scale);
-    const big = document.createElement("canvas");
-    big.width = ready.width;
-    big.height = ready.height;
-    big.getContext("2d").putImageData(new ImageData(ready.data, ready.width, ready.height), 0, 0);
+    /* Only the table is read. A phone's screenshot is mostly something else (the
+       browser, the portal's menu) and its table is small: cut out, it can be made
+       larger for the same work. */
+    const pad = 4;
+    const x0 = Math.max(0, Math.floor(found0.xs[0]) - pad), y0 = Math.max(0, Math.floor(found0.ys[0]) - pad);
+    const x1 = Math.min(canvas.width, Math.ceil(found0.xs[found0.xs.length - 1]) + pad + 1);
+    const y1 = Math.min(canvas.height, Math.ceil(found0.ys[found0.ys.length - 1]) + pad + 1);
+    const table = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+    const grid = { xs: found0.xs.map((x) => x - x0), ys: found0.ys.map((y) => y - y0) };
+    /* Small text reads better larger, by a whole factor, which keeps every
+       letter's strokes the same width. How much larger depends on the picture:
+       a sharp one from a computer reads best about 1600 pixels across, one
+       blurred by a phone's zoom about 2400. The table is read at both, and the
+       reading with more classes, and more rooms that look like rooms, is kept. */
+    const scales = [...new Set([1600, 2400].map((n) => Math.max(1, Math.min(4, Math.round(n / table.width)))))];
 
     progress(0.08, t("Loading the text reader (once, about 4 MB)…"));
     await loadScript(TESSERACT);
+    let pass = 0;
     worker = await Tesseract.createWorker("eng", 1, {
       logger: (m) => {
-        if (m.status === "recognizing text") progress(0.25 + m.progress * 0.65, t("Reading the timetable… {n}%", { n: Math.round(m.progress * 100) }));
+        const share = 0.65 / scales.length, from = 0.25 + pass * share;
+        const n = Math.round(((pass + m.progress) / scales.length) * 100);
+        if (m.status === "recognizing text") progress(from + m.progress * share, t("Reading the timetable… {n}%", { n }));
         else if (/load/.test(m.status)) progress(0.08 + (m.progress || 0) * 0.17);
       },
     });
     await worker.setParameters({ tessedit_pageseg_mode: "11" });
-    const { data } = await worker.recognize(big);
-    const words = data.words.map((w) => ({ text: w.text, bbox: w.bbox }));
-    const { classes: found, problem } = ScheduleOCR.readTable(words, grid, scale);
+    let best = null;
+    for (const scale of scales) {
+      const ready = ScheduleOCR.prepare(table, scale);
+      const big = document.createElement("canvas");
+      big.width = ready.width;
+      big.height = ready.height;
+      big.getContext("2d").putImageData(new ImageData(ready.data, ready.width, ready.height), 0, 0);
+      const { data } = await worker.recognize(big);
+      const words = data.words.map((w) => ({ text: w.text, bbox: w.bbox }));
+      const read = ScheduleOCR.readTable(words, grid, scale);
+      read.score = ScheduleOCR.score(read.classes);
+      if (!best || read.score > best.score) best = read;
+      pass++;
+    }
+    const { classes: found, problem } = best;
     if (problem) throw new Error(t(problem).replace(/\.$/, "").toLowerCase());
     if (!found.length) throw new Error(t("no classes found in the table"));
 
