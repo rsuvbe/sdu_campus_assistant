@@ -134,3 +134,17 @@ def test_a_question_from_the_wi_fi_zone_starts_there(visitor, q):
 def test_from_the_main_entrance_you_still_come_in(visitor):
     r = visitor.get("/api/route", params={"to": "D103", "from": "main entrance"}).json()
     assert r["steps"][0] == "Come in through the main entrance into the main lobby."
+
+
+def test_the_courts_north_of_the_field_are_part_of_the_sports_ground():
+    """The two courts above the field are drawn apart, as they are, but they are the
+    sports ground: no longer empty unnamed grounds."""
+    g = build_grounds()
+    field = next(b for b in g["buildings"] if b["code"] == "SPORTS-GROUND")
+    assert len(field["parts"]) == 2
+    tops = [min(p[1] for p in part) for part in field["parts"]]
+    assert all(t < min(p[1] for p in field["points"]) for t in tops)
+    courts = {tuple(map(tuple, part)) for part in field["parts"]}
+    assert not any(tuple(map(tuple, gr["points"])) in courts for gr in g["grounds"])
+    # the other buildings carry no parts
+    assert all(b["parts"] == [] for b in g["buildings"] if b["code"] != "SPORTS-GROUND")

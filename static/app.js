@@ -1123,6 +1123,8 @@ function drawGrounds(svg) {
     const g = el("g", { class: `room t-building${b.ground ? " t-ground" : ""}`, "data-code": b.code, tabindex: "0", role: "button",
                         "aria-label": t("Show {place}", { place: b.label }) }, named);
     el("polygon", { points: path(b.points) }, g);
+    // pieces of the same place drawn apart (the courts of the sports ground)
+    (b.parts || []).forEach((p) => el("polygon", { points: path(p) }, g));
     el("text", { class: "campus-name", x: b.x, y: b.y }, g).textContent = b.label;
     if (b.sub) el("text", { class: "campus-name sub", x: b.x, y: b.y }, g).textContent = b.sub;
     const open = () => ask(b.ask, false);
@@ -1891,7 +1893,8 @@ function focusRoom(map, animate, keep = 0) {
     .filter((rm) => codes.includes(rm.code));
   if (!shapes.length) { focusOn(map.x, map.y, Math.max(keep, ROOM_ZOOM), animate); return; }
   const pts = shapes.flatMap((shape) => shape.kind === "circle"
-    ? [[shape.cx - shape.r, shape.cy - shape.r], [shape.cx + shape.r, shape.cy + shape.r]] : shape.points);
+    ? [[shape.cx - shape.r, shape.cy - shape.r], [shape.cx + shape.r, shape.cy + shape.r]]
+    : [...shape.points, ...(shape.parts || []).flat()]);
   // a building of the grounds is framed with the walk to it from the main building
   if (map.walk) pts.push(...map.walk);
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);

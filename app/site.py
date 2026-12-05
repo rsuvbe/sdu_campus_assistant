@@ -84,6 +84,10 @@ BUILDINGS = [
      "about": "The sports ground is the open field west of the main building, across the drive, "
               "between the Student House and SDU Life Centre.",
      "outline": [(207, 670), (305, 670), (305, 735), (207, 735)],
+     # the two courts north of the field belong to it: drawn apart, as they are,
+     # but tapped, named and framed as the sports ground
+     "parts": [[(207, 627), (266, 627), (266, 658), (207, 658)],
+               [(270, 637), (304, 637), (304, 656), (270, 656)]],
      "ways": [
          {"exit": "west entrance by Block G",
           "walk": [(403, 561), (350, 561), (350, 700), (305, 700)],
@@ -116,8 +120,6 @@ SPOTS = [
 OTHER_BUILDINGS = [[(134, 636), (170, 636), (170, 741), (134, 741)]]
 
 GROUNDS = [
-    {"label": None, "outline": [(207, 627), (266, 627), (266, 658), (207, 658)]},
-    {"label": None, "outline": [(270, 637), (304, 637), (304, 656), (270, 656)]},
     {"label": None, "outline": [(120, 313), (158, 313), (158, 392), (120, 392)]},
 ]
 
@@ -220,7 +222,8 @@ def build_grounds() -> dict:
         points = [to_site(*p) for p in b["outline"]]
         x, y = _centre(points)
         buildings.append({"code": b["code"], "label": b["label"], "sub": b["sub"], "ask": b["label"],
-                          "x": x, "y": y, "points": points, "ground": b.get("ground", False)})
+                          "x": x, "y": y, "points": points, "ground": b.get("ground", False),
+                          "parts": [[to_site(*p) for p in part] for part in b.get("parts", [])]})
     # over the wings, east of the corridor: clear of the Student House's name
     main_x, main_y = from_plan(600, 1480)
     return {
