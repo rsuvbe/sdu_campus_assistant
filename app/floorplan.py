@@ -151,10 +151,11 @@ OUTLINES = {
     "RED-CANTEEN": [(175, 40), (327, 40), (327, 150), (175, 150)],
     "RED-COFFEE": [(175, 150), (327, 150), (327, 188), (175, 188)],
     "CAFETERIA": [(120, 188), (327, 188), (327, 381), (120, 381)],
-    # the Red Canteen staircase stands against the Cafeteria's south wall; table
-    # tennis and the shop are in front of it (data/campus.sql, STAIRS_CANTEEN1)
+    # the Red Canteen staircase and the shop (Ay Market) stand against the
+    # Cafeteria's south wall; table tennis is in front of the staircase
+    # (data/campus.sql, STAIRS_CANTEEN1)
     "TABLE-TENNIS": [(120, 420), (270, 420), (270, 490), (120, 490)],
-    "AY-MARKET": [(280, 420), (327, 420), (327, 455), (280, 455)],
+    "AY-MARKET": [(280, 381), (327, 381), (327, 416), (280, 416)],
     # floor 1, Blocks G and H west side (back sheet): G116, G115 and G114 are one
     # angled row sharing its walls; G113 and G112 stand square below it; H110,
     # H111 and H109 are the corners of the rotated block round the rotunda.

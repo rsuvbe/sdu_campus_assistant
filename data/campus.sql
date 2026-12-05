@@ -823,7 +823,7 @@ INSERT INTO "rooms" VALUES('F-1-STAFF-RESTROOM-F','F-1','STAFF-RESTROOM-F','Staf
 INSERT INTO "rooms" VALUES('G-1-RESTROOM-G','G-1','RESTROOM-G','Restroom','WC','MAIN','fire_plan',446.0,600.0,NULL,1,NULL,NULL,'Restroom');
 INSERT INTO "rooms" VALUES('G-1-STAFF-RESTROOM-G','G-1','STAFF-RESTROOM-G','Staff restroom','WC_STAFF','MAIN','fire_plan',456.0,719.0,NULL,1,NULL,NULL,'Staff restroom');
 INSERT INTO "rooms" VALUES('F-1-TABLE-TENNIS','F-1','TABLE-TENNIS','Table tennis','SPORT','MAIN','fire_plan',195.0,455.0,NULL,1,NULL,NULL,'Sports and games');
-INSERT INTO "rooms" VALUES('F-1-AY-MARKET','F-1','AY-MARKET','Ay Market','SHOP','MAIN','fire_plan',303.0,437.0,NULL,1,NULL,NULL,'Shop');
+INSERT INTO "rooms" VALUES('F-1-AY-MARKET','F-1','AY-MARKET','Ay Market','SHOP','MAIN','fire_plan',303.0,398.5,NULL,1,NULL,NULL,'Shop');
 INSERT INTO "rooms" VALUES('D-1-ADVISING-DESK','D-1','ADVISING-DESK','Advising Desk','OFFICE','MAIN','fire_plan',381.0,795.0,NULL,1,NULL,NULL,'Office');
 INSERT INTO "rooms" VALUES('I-1-I112','I-1','I112','I112','SPEC','ENG','sketch',293.0,988.5,NULL,1,NULL,NULL,'Freedom Experts Workshop');
 CREATE TABLE service_aliases (

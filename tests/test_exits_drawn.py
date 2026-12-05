@@ -61,3 +61,10 @@ def test_from_the_west_entrance_the_canteen_stairs_are_straight_across_the_floor
     length = sum(math.dist(a, b) for a, b in zip(leg, leg[1:]))
     assert length < 400                                     # it went round by the corridor: about 580
     assert max(p[0] for p in leg) < campus_map.floors[1]["spines"][0]["x"] - 100
+
+
+def test_the_shop_stands_against_the_cafeteria_too():
+    cafeteria, shop = _box("CAFETERIA"), _box("AY-MARKET")
+    assert shop[2] == cafeteria[3]                          # its north wall is the cafeteria's south wall
+    stairs = next(lm for lm in campus_map.floors[1]["landmarks"] if lm["name"] == "Red Canteen staircase")
+    assert stairs["x"] + 13 < shop[0]                       # beside the staircase, not over it
