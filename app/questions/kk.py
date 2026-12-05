@@ -74,7 +74,8 @@ KEEP_LATIN = {"red", "blue", "hall", "canteen", "coffee", "doner", "house", "mar
 # A word in Latin letters that can only be Kazakh: a "q" that isn't "qu", or a
 # word a location question is made of. tests: "Wo ist D103?" stays English.
 LATIN_KAZAKH = re.compile(
-    r"(?<![a-zäöüğıñşçáóúūə])(?:[a-z]*q(?!u)[a-zäöüğıñşçáóúūə]*|"
+    # (a word of two letters at least: a lone "q" before a digit, "Q1", is no Kazakh)
+    r"(?<![a-zäöüğıñşçáóúūə])(?:[a-z]+q(?!u)[a-zäöüğıñşçáóúūə]*|q(?!u)[a-zäöüğıñşçáóúūə]+|"
     r"k[ae][iy]da\w*|kai\s+jerde|kalai|kalay|kitap[hx]ana\w*|as[hx]ana\w*|ashkhana\w*|kabat\w*|"
     r"blog[yı]\w*|korpus[yı]\w*|baramyn|baram|barsam|jetemin|jetem|jetu|d[aäeə]ret[kh]*hana\w*|"
     r"[ae]jet[kh]*hana\w*|jata[kq]hana\w*|zhata[kq]hana\w*|kireberis\w*|saba[gq]\w*|kelesi|"

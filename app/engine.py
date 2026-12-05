@@ -1675,6 +1675,14 @@ class CampusIndex:
         if blocks:
             return self._block_answer(blocks[0])
 
+        # shaped like a room code but in no block there is ("Z999", "K204"): that room
+        # is not on file, said as plainly as for "D999", with the format of a code (US6)
+        shaped = re.fullmatch(r"\s*([a-z])\s?-?\s?(\d{3})\s*[?.!]*\s*", lowered)
+        if shaped:
+            # no block of that letter, so nothing near it to offer: the usual places instead
+            return {**self._not_found((shaped.group(1) + shaped.group(2)).upper()),
+                    "suggestions": ["D103", "G215", t("Red Hall"), t("Library")]}
+
         return {
             "kind": "no_match",
             "title": t("I couldn't tell which place you mean"),

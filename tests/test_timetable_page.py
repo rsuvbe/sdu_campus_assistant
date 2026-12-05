@@ -445,7 +445,7 @@ def test_a_calendar_link_opens_only_its_own_week(me, them, visitor):
 def test_a_visitor_sees_the_same_sections_on_every_page(visitor, me):
     """The map hid the timetable and the profile from a visitor while the events page
     showed them: every page is now marked for a visitor and the sections follow it."""
-    for path in ("/", "/directory", "/events", "/schedule", "/profile"):
+    for path in ("/", "/directory", "/events", "/schedule"):    # /profile sends a visitor to sign in
         page = visitor.get(path)
         assert page.status_code == 200, path
         assert re.search(r"<body\b[^>]* data-visitor>", page.text), path
@@ -490,3 +490,23 @@ def test_the_sections_need_no_script_to_show():
     schedule_html = (STATIC / "schedule.html").read_text()
     assert '<div class="sch-page" id="member">' in schedule_html
     assert "body[data-visitor] .sch #member" in (STATIC / "finish.css").read_text()
+
+
+def test_a_visitor_asking_for_the_profile_is_sent_to_sign_in(visitor):
+    """US3 QA2: a visitor who opens /profile by its address is redirected to the
+    sign-in page, which brings them back once they have an account; no profile shown."""
+    res = visitor.get("/profile", follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"] == "/login?next=%2Fprofile"
+    page = visitor.get("/login?next=%2Fprofile")
+    assert page.status_code == 200 and 'id="guest"' in page.text      # the sign-in page, no loop
+
+
+def test_the_header_says_who_is_signed_in_on_every_page(visitor, me):
+    """US1 QA1 (the name in the header) and US3 QA1 (the visitor's status), filled in
+    by the server, so on every page and before any script runs."""
+    for path in ("/", "/directory", "/events", "/schedule"):
+        assert 'data-who="visitor"' in visitor.get(path).text, path
+    for path in ("/", "/events", "/schedule", "/profile"):
+        page = me.get(path).text
+        assert 'data-who="account"' in page and '<span class="who-name" data-name="Aidana Serikova"></span>' in page, path
+

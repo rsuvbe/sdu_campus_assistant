@@ -11,6 +11,7 @@ signed-in SDU account; see app/auth.py for the rules.
 import functools
 import base64
 import hashlib
+import html
 import json
 import os
 import re
@@ -716,7 +717,13 @@ REPORT_COMMENT_MAX = 1000
 
 
 def report_target(kind: str, target: str) -> tuple[str, str, str] | None:
-    """(kind, id, the name shown) of a room or service of the directory, or None."""
+    """(kind, id, the name shown) of a room or service of the directory, or of a place
+    the map shows outside the rooms (a building of the grounds, the Wi-Fi Zone), or None."""
+    if kind == "place":
+        from .site import BUILDINGS, SPOTS
+        code = (target or "").strip().upper()
+        place = next((b for b in BUILDINGS + SPOTS if b["code"] == code), None)
+        return ("place", place["code"], i18n.t(place["label"])) if place else None
     if kind == "service":
         svc = index.services.get((target or "").strip())
         return ("service", svc["service_id"], svc["name"]) if svc else None
@@ -1458,7 +1465,8 @@ def safe_next(path: str | None) -> str:
     return "/"
 
 
-def page_file(request: Request, name: str, visitor: bool = False, data: dict | None = None) -> Response:
+def page_file(request: Request, name: str, visitor: bool = False, data: dict | None = None,
+              who: str | None = None) -> Response:
     """A page in the interface language (US21, app/pages.py), with the ETag of what
     is sent; 304 when the browser already has it. A visitor's page is marked
     (<body data-visitor>), so every page's sections leave out what needs an account
@@ -1468,6 +1476,14 @@ def page_file(request: Request, name: str, visitor: bool = False, data: dict | N
     body = render_page(STATIC_DIR / name, i18n.current())
     if visitor:
         body = re.sub(rb"<body\b([^>]*)>", rb"<body\1 data-visitor>", body, count=1)
+    # US1, US3: the header says who is signed in, a visitor's pass or the account's name,
+    # on the first paint and on every page (the slots are [data-who] in the page)
+    if visitor or who:
+        body = body.replace(b"data-who hidden", b'data-who="visitor"' if visitor else b'data-who="account"')
+        if who and not visitor:
+            # an attribute, shown by CSS: a name is data, not a text of the page to translate
+            body = body.replace(b'<span class="who-name"></span>',
+                                b'<span class="who-name" data-name="' + html.escape(who, quote=True).encode() + b'"></span>')
     if data is not None:
         # "<" escaped, so nothing in it (a class called "</script>") can end the tag
         blob = json.dumps(jsonable_encoder(data), ensure_ascii=False).replace("<", "\\u003c").encode()
@@ -1492,7 +1508,8 @@ def _page(request: Request, name: str, data=None):
         return RedirectResponse(target, status_code=303)
     visitor = user.get("role") == "visitor"
     return page_file(request, name, visitor=visitor,
-                     data=data(user) if data and not visitor else None)
+                     data=data(user) if data and not visitor else None,
+                     who=None if visitor else (user.get("full_name") or user.get("student_id") or user.get("email")))
 
 
 @app.get("/", include_in_schema=False)
@@ -1508,6 +1525,11 @@ def directory(request: Request):
 
 @app.get("/profile", include_in_schema=False)
 def profile_page(request: Request):
+    """Your profile. A visitor has none (US3): the sign-in page, which brings them back
+    here once they are signed in."""
+    user = users.session_user(request.cookies.get(SESSION_COOKIE))
+    if user and user.get("role") == ROLE_VISITOR:
+        return RedirectResponse("/login?next=%2Fprofile", status_code=303)
     return _page(request, "profile.html")
 
 
@@ -1548,7 +1570,7 @@ def admin_page(request: Request):
         return RedirectResponse("/login?next=%2Fadmin", status_code=303)
     if not is_admin(user):
         return error_page(request, 403)
-    return page_file(request, "admin.html")
+    return page_file(request, "admin.html", who=user.get("full_name") or user.get("student_id") or user.get("email"))
 
 
 # ---------------------------------------------------- US28: clear messages

@@ -755,3 +755,39 @@ body[data-visitor] .sch #member, body:not([data-visitor]) .sch #visitor { displa
 .plan .mark.go rect { transition: stroke var(--fast) var(--ease), stroke-width var(--fast) var(--ease); }
 .plan .mark.go:hover rect, .plan .mark.go:focus-visible rect { stroke: var(--dest); stroke-width: 4; }
 .plan .mark.go:focus { outline: none; }
+
+/* US1, US3: who is signed in, on every page from the first paint (the server fills
+   [data-who]): the account's name, or a visitor's pass. On a laptop, beside the profile;
+   narrower, as the brand's second line, where "SDU University" was. */
+[data-who][hidden] { display: none !important; }
+[data-who="visitor"] .who-name, [data-who="account"] .who-pass { display: none; }
+.who-name::after { content: attr(data-name); }
+.who-chip, .brand-who { display: none; }
+@media (min-width: 1100px) {
+  .who-chip:not([hidden]) {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 14rem;
+    height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22);
+    color: var(--on-navy); font-size: var(--t-14); font-weight: 600; white-space: nowrap;
+  }
+  .who-chip .who-name { overflow: hidden; text-overflow: ellipsis; }
+  .who-chip .i { flex-shrink: 0; width: 16px; height: 16px; }
+  .who-chip[data-who="visitor"] {
+    height: auto; padding: 5px 10px; border: 0; border-radius: var(--r-tag);
+    background: var(--peach); color: var(--on-peach);
+    font-size: var(--t-12); font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .who-chip[data-who="visitor"] .i { display: none; }
+  /* the map's own pass (app.js) said the same; one is enough */
+  .bar .account .who { display: none !important; }
+}
+@media (max-width: 1099px) {
+  .brand-who:not([hidden]) {
+    display: block; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--t-12); line-height: 1.35; color: var(--on-navy-2);
+  }
+  .brand-who[data-who="visitor"] .who-pass { color: var(--peach); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+}
+
+/* US24: a link inside a sentence, tapped on a phone: a taller target (4 px above and
+   below, which an inline box adds without moving the lines) */
+.welcome-tip a, .ev-source a { padding-block: 4px; }

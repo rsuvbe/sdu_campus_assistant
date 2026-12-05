@@ -613,6 +613,8 @@ function foot(d, withMapLink, again = t("Show the route again")) {
 function reportTarget(d) {
   if (d.kind === "service" && d.service?.service_id) return { kind: "service", target: d.service.service_id };
   if (d.kind === "room" && d.map?.code && !d.map.site) return { kind: "room", target: d.map.code };
+  // a building of the grounds or a spot like the Wi-Fi Zone is a place on the map too (US27)
+  if (d.kind === "site" && (d.building?.code || d.map?.code)) return { kind: "place", target: d.building?.code || d.map.code };
   return null;
 }
 
@@ -1622,7 +1624,9 @@ function openFloor(number, { focus = null, clearResult = false } = {}) {
   // floor takes the place of this one under the same view, nothing moves
   if (changed) drawFloor(floor);
   if (changed && state.shown) fadeInFloor();
+  const opening = !state.shown;
   if (!state.shown) fitView(false);   // the first floor shown opens on the whole campus
+  if (opening && !focus) openingView();   // ... then comes in close enough to read (US9)
   renderControls();
   paintResult();
   hideStageMsg();
@@ -1851,6 +1855,18 @@ function fitView(animate) {
   const s = Math.min(r.width / state.floor.width, r.height / state.floor.height) * 0.96;
   state.view = { s, fit: s, tx: (r.width - state.floor.width * s) / 2, ty: (r.height - state.floor.height * s) / 2 };
   applyView(animate);
+}
+
+/* US9: a plan opened without a question is close enough to read its room labels
+   (15 units high: ~9 px at this scale), centred on the main lobby, where a walk in
+   starts; "whole floor" and the block rail show the rest. */
+const OPENING_SCALE = 0.6;
+function openingView() {
+  const lobby = state.floor.features?.find((f) => f.kind === "atrium");
+  const pts = lobby?.points;
+  const x = pts ? pts.reduce((a, p) => a + p[0], 0) / pts.length : state.floor.width / 2;
+  const y = pts ? pts.reduce((a, p) => a + p[1], 0) / pts.length : state.floor.height / 2;
+  focusOn(x + 200, y + 250, Math.min(OPENING_SCALE, MAX_SCALE), false);
 }
 
 /** Centre the plan on a point at an absolute scale (never below "whole floor"). */

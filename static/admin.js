@@ -77,7 +77,7 @@ function renderReports(resolved) {
   }
   list.innerHTML = admin.reports.map((r) => `<li class="adm-row adm-report" id="report-${r.report_id}">
       <div class="adm-row-main">
-        <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : t("Room"))}</span>${
+        <p class="adm-row-title">${icon("flag")}<b>${esc(r.label)}</b> <span class="adm-tag">${esc(r.kind === "service" ? t("Service") : r.kind === "place" ? t("Place") : t("Room"))}</span>${
           r.developer_at && !r.resolved_at ? ` <span class="adm-tag dev">${esc(t("With the developer"))}</span>` : ""}${
           r.resolved_at && r.outcome ? ` <span class="adm-tag ${r.outcome}">${esc(OUTCOME[r.outcome]())}</span>` : ""}</p>
         <p class="adm-comment">${esc(r.comment)}</p>${
@@ -88,7 +88,7 @@ function renderReports(resolved) {
                                                                : t("done {when} by {who}", { when: when(r.resolved_at), who: r.resolved_by || "—" })))}` : ""}</p>
       </div>
       <div class="adm-row-actions">
-        <button type="button" class="btn-line" data-fix="${esc(r.kind)}:${esc(r.target_id)}">${icon("edit")}${esc(t("Correct it"))}</button>
+        ${r.kind === "place" ? "" : `<button type="button" class="btn-line" data-fix="${esc(r.kind)}:${esc(r.target_id)}">${icon("edit")}${esc(t("Correct it"))}</button>`}
         ${r.resolved_at ? "" : `<button type="button" class="btn-line" data-developer="${r.report_id}" data-to="${r.developer_at ? "0" : "1"}">${
           r.developer_at ? esc(t("Take it back")) : `${icon("device")}${esc(t("To the developer"))}`}</button>`}
         ${r.resolved_at
