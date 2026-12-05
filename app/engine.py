@@ -1287,6 +1287,19 @@ class CampusIndex:
         `step_free` (US25): no stairs on the way."""
         from .site import find_place
         found = find_place(PLACE_FILLER_RE.sub("", (to or "").strip()))
+        # a start outside: a building or field of the grounds ("from SDU Life Centre")
+        start_site = self._grounds_place(frm)
+        if start_site:
+            if found:
+                return self.grounds_route(start_site, found[0])
+            dest_answer = self._search(PLACE_FILLER_RE.sub("", (to or "").strip()), None)
+            dest = self._place_of(dest_answer)
+            if not dest:
+                return {"kind": "route_error", "title": t("I couldn't find \u201c{place}\u201d", place=to),
+                        "summary": t("Name the place you're going to the way you'd search for it: a room code "
+                                     "like D103, a hall like A1, or a service like the library."),
+                        "suggestions": dest_answer.get("suggestions", [])}
+            return self.grounds_in_route(start_site, dest, step_free)
         if found:
             origin, failed = self.resolve_place(frm)
             if origin is None:
@@ -1307,6 +1320,104 @@ class CampusIndex:
         else:
             dest, _ = self._nearest_of_name(origin, dest, None, PLACE_FILLER_RE.sub("", (to or "").strip()))
         return self.step_free_route(origin, dest) if step_free else self.router.route(origin, dest)
+
+    # ------------------------------------------------------------ starting outside
+    @staticmethod
+    def _grounds_place(text: str | None) -> dict | None:
+        """The building or field of the grounds a start names, or None (a spot of the
+        main building, like the Wi-Fi Zone, starts inside and is not one)."""
+        if not text:
+            return None
+        from .site import find_place
+        raw = PLACE_FILLER_RE.sub("", text.strip())
+        found = find_place(raw)
+        if not found or "outline" not in found[0]:
+            return None
+        # a start is the place's whole name ("SDU Life Centre", "общежитие", "Sport Hall"),
+        # not a phrase that has one of its words in it ("my dorm" is somebody's own)
+        b, key = found[0], " ".join(raw.casefold().split())
+        names = {b["code"].casefold(), b["label"].casefold(), *b["aliases"], *b.get("halls", {})}
+        return b if key in names else None
+
+    @staticmethod
+    def _walk_steps(pixels: list, end_label: str | None) -> list[str]:
+        """Steps for a walk outside, from its points: out to the drive, each stretch
+        along it by the way it runs (north is up on the traced map), and the place at
+        the end. The first and last stretches are only the way off and on the drive."""
+        legs = []
+        for (ax, ay), (bx, by) in zip(pixels, pixels[1:]):
+            dx, dy = bx - ax, by - ay
+            if abs(dx) < 1 and abs(dy) < 1:
+                continue
+            way = ("east" if dx > 0 else "west") if abs(dx) >= abs(dy) else ("south" if dy > 0 else "north")
+            if legs and legs[-1] == way:
+                continue
+            legs.append(way)
+        middle = legs[1:-1] if len(legs) > 2 else legs[1:] if end_label is None else []
+        steps = [t("Walk out to the drive.")]
+        # each text written out inside t(), so tools/i18n.py finds it
+        say = {"north": lambda: t("Walk north along the drive."), "south": lambda: t("Walk south along the drive."),
+               "east": lambda: t("Walk east along the drive."), "west": lambda: t("Walk west along the drive.")}
+        steps += [say[w]() for w in middle]
+        if end_label:
+            steps.append(t("{place} is in front of you.", place=capitalise(end_label)))
+        return steps
+
+    def grounds_route(self, start: dict, end: dict) -> dict:
+        """From one place of the grounds to another: the walk outside, along the drives."""
+        from .site import outdoor_path, to_site
+        to_place = self._place_map(end)
+        here = {"kind": "place", "label": t(start["label"]), "floor": 1, "code": start["code"]}
+        there = {"kind": "place", "label": t(end["label"]), "floor": 1, "x": to_place["x"], "y": to_place["y"],
+                 "code": end["code"]}
+        if start["code"] == end["code"]:
+            said = t("You're already at {place}.", place=t(end["label"]))
+            return {"kind": "route", "from": {**here, "x": to_place["x"], "y": to_place["y"]}, "to": there,
+                    "steps": [said], "step_floors": [1], "signs": [], "legs": [], "stairs": [], "floors": [1],
+                    "note": None, "summary": said, "alternatives": []}
+        pixels = outdoor_path(start, end)
+        if not pixels:
+            return {"kind": "route_error", "title": t("I couldn't find a way to {place}", place=t(end["label"])),
+                    "summary": t("None of its doors is on the plans."), "suggestions": []}
+        points = [to_site(*p) for p in pixels]
+        steps = self._walk_steps(pixels, t(end.get("spoken", end["label"])))
+        return {"kind": "route", "from": {**here, "x": points[0][0], "y": points[0][1]}, "to": there,
+                "steps": steps, "step_floors": [1] * len(steps),
+                "signs": [{"icon": "door", "text": t(start["label"])}, {"icon": "door", "text": t(end["label"])}],
+                "legs": [{"floor": 1, "points": points, "outside": True}], "stairs": [], "floors": [1],
+                "note": None, "alternatives": [],
+                "summary": t("From {start} to {place}, along the drive.", start=t(start["label"]),
+                             place=t(end.get("spoken", end["label"])))}
+
+    def grounds_in_route(self, start: dict, dest: dict, step_free: bool = False) -> dict:
+        """From a place of the grounds into the main building: outside to the nearest of
+        its doors (the ways to that place, walked back), then inside to the room."""
+        from .site import to_site
+        exits = {ex["name"]: key for key, ex in self.router.exits.items()}
+        tried = []
+        for way in start["ways"]:
+            door = self.router.place("exit", exits.get(way["exit"], ""))
+            if not door or not way.get("walk"):
+                continue
+            pixels = list(reversed(way["walk"]))
+            outside = sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in zip(pixels, pixels[1:]))
+            tried.append((outside * 4.5 + self.router.distance(door, dest, step_free), pixels, door))
+        if not tried:
+            return {"kind": "route_error", "title": t("I couldn't find a way to {place}", place=dest["label"]),
+                    "summary": t("None of its doors is on the plans."), "suggestions": []}
+        _, pixels, door = min(tried, key=lambda x: x[0])
+        inner = self.step_free_route(door, dest) if step_free else self.router.route(door, dest, step_free)
+        outside = self._walk_steps(pixels, None)
+        steps = outside + list(inner["steps"])
+        legs = [{"floor": 1, "points": [to_site(*p) for p in pixels], "outside": True}] + list(inner["legs"])
+        floors = list(inner["floors"]) or [1]   # the door is on floor 1, where inside begins
+        return {**inner, "from": {"kind": "place", "label": t(start["label"]), "floor": 1, "code": start["code"],
+                                  "x": legs[0]["points"][0][0], "y": legs[0]["points"][0][1]},
+                "steps": steps, "step_floors": [1] * len(outside) + list(inner["step_floors"]),
+                "signs": [{"icon": "door", "text": t(start["label"])}] + list(inner["signs"]),
+                "legs": legs, "floors": floors, "alternatives": [],
+                "summary": t("From {start} to {place}, in by {door}.", start=t(start["label"]),
+                             place=dest["label"], door=door["label"])}
 
     @staticmethod
     def _bad_start(frm: str | None, failed: dict | None) -> dict:

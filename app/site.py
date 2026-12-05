@@ -210,3 +210,64 @@ def build_grounds() -> dict:
         # seen only when the whole campus is in view, where the rooms can't be read
         "labels": [{"text": "Main building", "sub": "Blocks A–I", "x": main_x, "y": main_y}],
     }
+
+
+# ---------------------------------------------------------------- outside, between places
+# The ways to the buildings are walks along the same drives, so together they make a
+# small map of the paths outside: every way's points are nodes, a point of one way that
+# lies on a stretch of another cuts that stretch in two, and the shortest walk between
+# two places of the grounds runs along them. Points are the traced map's pixels.
+
+def _on_segment(p, a, b, tol: float = 1.5) -> bool:
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    if not (min(ax, bx) - tol <= px <= max(ax, bx) + tol and min(ay, by) - tol <= py <= max(ay, by) + tol):
+        return False
+    cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+    length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 or 1.0
+    return abs(cross) / length <= tol
+
+
+def _outdoor_graph() -> dict:
+    lines = [list(w["walk"]) for b in BUILDINGS for w in b["ways"] if w.get("walk")]
+    points = {tuple(p) for line in lines for p in line}
+    edges: dict[tuple, dict[tuple, float]] = {}
+
+    def link(a, b):
+        d = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+        edges.setdefault(a, {})[b] = d
+        edges.setdefault(b, {})[a] = d
+
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            # cut the stretch at every point of another way that lies on it
+            inner = sorted((p for p in points if p not in (tuple(a), tuple(b)) and _on_segment(p, a, b)),
+                           key=lambda p: (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2)
+            chain = [tuple(a), *inner, tuple(b)]
+            for u, v in zip(chain, chain[1:]):
+                link(u, v)
+    return edges
+
+
+def outdoor_path(start: dict, end: dict) -> list[tuple[float, float]] | None:
+    """The shortest walk outside from one place of the grounds to another, as the
+    traced map's pixels: from where the first's ways arrive to where the second's do."""
+    import heapq
+    graph = _outdoor_graph()
+    starts = {tuple(w["walk"][-1]) for w in start["ways"] if w.get("walk")}
+    ends = {tuple(w["walk"][-1]) for w in end["ways"] if w.get("walk")}
+    queue = [(0.0, p, None) for p in starts]
+    best, came = {p: 0.0 for p in starts}, {}
+    while queue:
+        d, p, prev = heapq.heappop(queue)
+        if d > best.get(p, float("inf")):
+            continue
+        if p in ends:
+            path = [p]
+            while path[-1] in came:
+                path.append(came[path[-1]])
+            return path[::-1]
+        for q, w in graph.get(p, {}).items():
+            if d + w < best.get(q, float("inf")):
+                best[q], came[q] = d + w, p
+                heapq.heappush(queue, (d + w, q, p))
+    return None
