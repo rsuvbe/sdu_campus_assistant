@@ -652,3 +652,24 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   /* the form close to the seam, beside the photo; the plan has the sheet's far side */
   .auth-panel { justify-content: flex-start; padding-left: clamp(40px, 5vw, 104px); padding-right: var(--s6); }
 }
+
+/* ---------------------------------------------------------------- the seam, softened (wide screens)
+   The photo takes a little more of the page and does not stop at a line: it runs on under
+   the form's side and dissolves into the ground over a long eased fade, the night giving
+   way to the paper (or to the dark, in the dark theme). The form begins where the fade ends. */
+@media (min-width: 1024px) {
+  .auth { --fade: clamp(120px, 9vw, 200px); grid-template-columns: minmax(0, 11fr) minmax(480px, 10fr); }
+  .entrance {
+    z-index: 1; margin-right: calc(var(--fade) * -1);
+    padding-right: calc(clamp(24px, 3.4vw, 56px) + var(--fade));
+    -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2),
+      rgba(0, 0, 0, .82) calc(100% - var(--fade) * 1.45), rgba(0, 0, 0, .45) calc(100% - var(--fade) * .9),
+      rgba(0, 0, 0, .15) calc(100% - var(--fade) * .4), transparent);
+    mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2),
+      rgba(0, 0, 0, .82) calc(100% - var(--fade) * 1.45), rgba(0, 0, 0, .45) calc(100% - var(--fade) * .9),
+      rgba(0, 0, 0, .15) calc(100% - var(--fade) * .4), transparent);
+  }
+  /* the ruled columns on the photo end before the fade, not inside it */
+  .entrance::after { right: calc(var(--fade) * 1.2); }
+  .auth-panel { padding-left: calc(var(--fade) + clamp(16px, 2vw, 40px)); }
+}
