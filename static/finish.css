@@ -401,7 +401,7 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 
 /* ---------------------------------------------------------------- page titles */
 .section-title.page-title {
-  font-family: var(--display); font-weight: 400; font-optical-sizing: auto;
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-optical-sizing: auto;
   font-size: clamp(2.1rem, 1.1rem + 3vw, 4rem); line-height: .96; letter-spacing: -0.005em;
   text-transform: uppercase;
 }
@@ -410,7 +410,7 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 .entrance-top { padding-bottom: var(--s4); border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .entrance-bottom { max-width: 40rem; }
 .entrance-line {
-  font-family: var(--display); font-weight: 400; font-optical-sizing: auto;
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-optical-sizing: auto;
   font-size: clamp(2.6rem, 0.9rem + 4.4vw, 5.6rem); line-height: .92; letter-spacing: -0.01em;
   text-transform: uppercase;
 }
@@ -425,9 +425,9 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 .entrance-stats > div:nth-child(1) { animation-delay: 500ms; }
 .entrance-stats > div:nth-child(2) { animation-delay: 580ms; }
 .entrance-stats > div:nth-child(3) { animation-delay: 660ms; }
-.entrance-stats dt { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 1rem + 1.6vw, 2.6rem); line-height: 1; color: #FFFFFF; }
+.entrance-stats dt { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: clamp(1.8rem, 1rem + 1.6vw, 2.6rem); line-height: 1; color: #FFFFFF; }
 .entrance-stats dd { margin: 6px 0 0; font-size: var(--t-12); line-height: 1.35; letter-spacing: .06em; text-transform: uppercase; color: #C4C9E2; }
-.auth-stack h1 { font-family: var(--display); font-weight: 400; font-size: clamp(1.9rem, 1.4rem + 1vw, 2.4rem); letter-spacing: -0.005em; }
+.auth-stack h1 { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: clamp(1.9rem, 1.4rem + 1vw, 2.4rem); letter-spacing: -0.005em; }
 @media (max-width: 1023px) {
   .entrance-line { font-size: clamp(2.2rem, 1.2rem + 5vw, 3.4rem); }
   .entrance-stats { margin-top: var(--s4); }
@@ -442,12 +442,13 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 .events-main:not(.admin-main) .ev-row { gap: var(--s5); padding: var(--s5) var(--s2); border-radius: 0; transition: background 260ms var(--soft); }
 .events-main:not(.admin-main) .ev-row:hover { background: color-mix(in srgb, var(--dest-soft) 45%, transparent); }
 .events-main:not(.admin-main) .ev-date { min-width: 4.2rem; gap: 2px; }
-.events-main:not(.admin-main) .ev-date b { font-family: var(--display); font-weight: 400; font-size: 2.6rem; line-height: .9; letter-spacing: 0; }
+.events-main:not(.admin-main) .ev-date b { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: 2.6rem; line-height: .9; letter-spacing: 0; }
 .events-main:not(.admin-main) .ev-date span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 .events-main:not(.admin-main) .ev-text { gap: 6px; }
 .events-main:not(.admin-main) .ev-text b {
-  font-family: var(--display); font-weight: 400; text-transform: uppercase;
-  font-size: clamp(1.1rem, 0.85rem + 0.8vw, 1.55rem); line-height: 1.15; letter-spacing: .02em;
+  /* a headline runs to several lines: read in sentence case, as written, not in small serif capitals */
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 500;
+  font-size: clamp(1.2rem, 0.9rem + 0.8vw, 1.6rem); line-height: 1.2; letter-spacing: 0;
   transition: color 260ms var(--soft);
 }
 .events-main:not(.admin-main) .ev-row:hover .ev-text b { color: var(--dest); }
@@ -464,8 +465,8 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 .news .news-link { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5) 0; }
 .news .news-text { display: contents; }
 .news .news-text b {
-  order: 1; font-family: var(--display); font-weight: 400; text-transform: uppercase;
-  font-size: 1.15rem; line-height: 1.2; letter-spacing: .03em; transition: color 260ms var(--soft);
+  order: 1; font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 500;
+  font-size: 1.3rem; line-height: 1.22; letter-spacing: 0; transition: color 260ms var(--soft);
 }
 .news .news-pic { order: 2; width: 100%; max-width: 360px; aspect-ratio: 4 / 3; border-radius: 0; transition: filter 400ms var(--soft); }
 .news .news-excerpt { order: 3; }
@@ -495,7 +496,7 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
   [data-split] .rw > span { transform: none !important; animation: none !important; }
   .reveal { opacity: 1 !important; transform: none !important; }
 }
-.news .sec-title { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem); letter-spacing: .01em; line-height: 1; }
+.news .sec-title { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; text-transform: uppercase; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem); letter-spacing: .01em; line-height: 1; }
 /* narrow phones: a long word set big ("АДМИНИСТРИРОВАНИЕ") shrinks to fit, and breaks only if it must */
 [data-split] .rw { max-width: 100%; }
 [data-split] .rw > span { max-width: 100%; overflow-wrap: anywhere; }
@@ -526,13 +527,13 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 
 /* ---------------------------------------------------------------- profile */
 #member.profile-grid > .profile-title { grid-column: 1 / -1; order: -1; margin: 0 0 calc(var(--s2) * -1); }
-.id-name { font-family: var(--display); font-weight: 400; font-size: clamp(1.45rem, 1.1rem + .9vw, 1.9rem); line-height: 1.05; letter-spacing: 0; }
+.id-name { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: clamp(1.45rem, 1.1rem + .9vw, 1.9rem); line-height: 1.05; letter-spacing: 0; }
 #member.profile-grid .tt-card, #member.profile-grid .pw-card {
   background: none; border: 0; border-radius: 0; box-shadow: none;
   border-top: 1px solid var(--line-2); padding-left: 0; padding-right: 0; animation: none;
 }
 #member.profile-grid .section-title:not(.page-title) {
-  font-family: var(--display); font-weight: 400; text-transform: uppercase;
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; text-transform: uppercase;
   font-size: clamp(1.4rem, 1.05rem + 1vw, 2rem); line-height: 1.05; letter-spacing: .01em;
 }
 #member.profile-grid .delete-card .section-title { color: var(--alarm); }
@@ -547,11 +548,11 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 }
 
 /* ---------------------------------------------------------------- timetable */
-.sch-dayhead b { font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1; letter-spacing: 0; }
-.sch-next-title { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(1.4rem, 1.1rem + .8vw, 1.9rem); line-height: 1.05; letter-spacing: .01em; }
+.sch-dayhead b { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: 1.45rem; line-height: 1; letter-spacing: 0; }
+.sch-next-title { font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; text-transform: uppercase; font-size: clamp(1.4rem, 1.1rem + .8vw, 1.9rem); line-height: 1.05; letter-spacing: .01em; }
 .sch-remind { background: none; border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line-2); padding: var(--s5) 0 0; }
 .sch-remind .sec-title, .sch-sub-title {
-  font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em;
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; text-transform: uppercase; letter-spacing: .02em;
 }
 .sch-remind .sec-title { font-size: clamp(1.3rem, 1.05rem + .7vw, 1.7rem); line-height: 1.05; }
 .sch-sub-title { font-size: 1.2rem; line-height: 1.1; }
@@ -687,11 +688,11 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
 .error-body-in { display: grid; gap: var(--s4); }
 .error-text { gap: var(--s3); }
 .error-code {
-  font-family: var(--display); font-weight: 400; font-size: clamp(5rem, 3rem + 8vw, 9rem);
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; font-size: clamp(5rem, 3rem + 8vw, 9rem);
   line-height: .85; letter-spacing: -0.02em; color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .error-card h1 {
-  font-family: var(--display); font-weight: 400; text-transform: uppercase;
+  font-family: var(--display); font-variant-numeric: lining-nums; font-weight: 400; text-transform: uppercase;
   font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); line-height: 1.02; letter-spacing: .005em;
 }
 .error-card .auth-lead { margin: 0; max-width: 46ch; font-size: var(--t-16); }

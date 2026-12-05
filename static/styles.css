@@ -173,7 +173,7 @@ body {
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }   /* the page's font in every control, not the system one */
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: progress; }
 [hidden] { display: none !important; }
@@ -433,6 +433,8 @@ input { caret-color: var(--dest); }
   mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 }
 .dir-filter::-webkit-scrollbar { display: none; }
+/* the last chip in view: nothing more to the right, so no fade over it (theme.js) */
+.dir-filter.at-end { mask-image: none; }
 .chip {
   flex: none; min-height: 36px; padding: 6px 12px;
   border: 1px solid var(--line-2); border-radius: 999px;

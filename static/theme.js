@@ -79,3 +79,25 @@
   apply(read());
   document.querySelectorAll("[data-theme-switch]").forEach(mount);
 })();
+
+/* Rows that scroll sideways with their scrollbar hidden (the directory's category chips,
+   the administrators' tabs on a narrow screen): a touchpad or a finger moves them, but a
+   mouse wheel only scrolls up and down, so over such a row it moves the row instead. At
+   either end the wheel scrolls the page again. The directory's row also loses its fade at
+   the right edge once its last chip is in view. */
+(() => {
+  const ROWS = ".dir-filter, .adm-tabs";
+  const atEnd = (row) => row.scrollLeft >= row.scrollWidth - row.clientWidth - 1;
+  document.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const row = e.target instanceof Element ? e.target.closest(ROWS) : null;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    if ((e.deltaY < 0 && row.scrollLeft <= 0) || (e.deltaY > 0 && atEnd(row))) return;
+    row.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? row.clientWidth : 1);
+    e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("scroll", (e) => {
+    const row = e.target instanceof Element && e.target.matches(ROWS) ? e.target : null;
+    if (row) row.classList.toggle("at-end", atEnd(row));
+  }, true);
+})();
