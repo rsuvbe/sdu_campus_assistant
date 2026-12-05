@@ -206,7 +206,10 @@ NEXT_CLASS_RE = re.compile(r"\b(?:next|upcoming|my)\s+(?:class|lesson|lecture|se
 EVENTS_RE = re.compile(r"\bevents?\b|\bwhat(?:'s|s|\s+is)\s+(?:on|happening)\s*(?:today|tonight|this\s+week|"
                        r"on\s+campus|at\s+sdu)?\s*\??\s*$|мероприят|событи|афиш")
 ENTRANCE_WORDS = ("entrance", "main entrance", "the main entrance", "front door", "main door", "the entrance",
-                  "вход", "главный вход", "центральный вход", "кіреберіс", "басты кіреберіс")
+                  "вход", "главный вход", "центральный вход", "кіреберіс", "басты кіреберіс",
+                  # typed into a route's field in another case: "от главного входа", "кіреберістен"
+                  "входа", "главного входа", "центрального входа", "главному входу", "входу",
+                  "кіреберістен", "басты кіреберістен", "кіреберіске", "басты кіреберіске")
 PLACE_FILLER_RE = re.compile(r"^(?:the|room|аудитори[яюи]|кабинет[а-я]*)\s+|[\s?!.,;:]+$")
 
 WALL_ROOM_REACH = 30.0
@@ -1153,6 +1156,26 @@ class CampusIndex:
         code = (answer.get("map") or {}).get("code")
         return self.router.place("room", code) if code else None
 
+    def _understood(self, text: str | None, known) -> str | None:
+        """The first reading of a place typed into a route's field that `known` accepts:
+        put into the parser's words in the language it looks like ("стадиона" ->
+        "sports ground"), as typed, in Kazakh ("кітапханадан" -> "library"), or with a
+        Kazakh ending taken off a Latin name ("SDU Life-тан"). As typed when none is."""
+        if not text or not text.strip():
+            return text
+        from .i18n import detect
+        from .questions import rewrite
+        raw = text.strip()
+        # the word before the place, typed into the field too: "от стадиона", "from D103"
+        bare = re.sub(r"^(?:from|to|от|из|со?|до|ко?|во?|на)\s+", "", raw, flags=re.I) or raw
+        lang = detect(bare)
+        tries = [rewrite(bare, lang) if lang else bare, bare, raw, rewrite(bare, "kk"),
+                 re.sub(r"(?<=[A-Za-z0-9])-[^\W\d_A-Za-z]+", "", bare)]
+        for word in dict.fromkeys(w for w in tries if w):
+            if known(word):
+                return word
+        return text
+
     def resolve_place(self, text: str | None) -> tuple[dict | None, dict | None]:
         """Where a route starts or ends, from what someone typed: the main
         entrance (also when nothing is typed), an exit by its name, or anything
@@ -1332,6 +1355,11 @@ class CampusIndex:
         or a spot like the Wi-Fi Zone goes by a door of floor 1 (`via` picks one).
         `step_free` (US25): no stairs on the way."""
         from .site import find_place
+        # what was typed in another case ("от стадиона", "кітапханадан") as the parser reads it;
+        # what failed is said back as it was typed
+        said_to, said_from = to, frm
+        to = self._understood(to, lambda w: bool(find_place(w) or self._place_of(self._search(w, None))))
+        frm = self._understood(frm, lambda w: bool(self._grounds_place(w) or self.resolve_place(w)[0]))
         found = find_place(PLACE_FILLER_RE.sub("", (to or "").strip()))
         # a start outside: a building or field of the grounds ("from SDU Life Centre")
         start_site = self._grounds_place(frm)
@@ -1343,7 +1371,7 @@ class CampusIndex:
             dest_answer = self._search(PLACE_FILLER_RE.sub("", (to or "").strip()), None)
             dest = self._place_of(dest_answer)
             if not dest:
-                return {"kind": "route_error", "title": t("I couldn't find \u201c{place}\u201d", place=to),
+                return {"kind": "route_error", "title": t("I couldn't find \u201c{place}\u201d", place=said_to),
                         "summary": t("Name the place you're going to the way you'd search for it: a room code "
                                      "like D103, a hall like A1, or a service like the library."),
                         "suggestions": dest_answer.get("suggestions", [])}
@@ -1351,18 +1379,18 @@ class CampusIndex:
         if found:
             origin, failed = self.resolve_place(frm)
             if origin is None:
-                return self._bad_start(frm, failed)
+                return self._bad_start(said_from, failed)
             return self.place_route(found[0], origin, via)
         dest_answer = self._search(PLACE_FILLER_RE.sub("", (to or "").strip()), None)
         dest = self._place_of(dest_answer)
         if not dest:
-            return {"kind": "route_error", "title": t("I couldn't find \u201c{place}\u201d", place=to),
+            return {"kind": "route_error", "title": t("I couldn't find \u201c{place}\u201d", place=said_to),
                     "summary": t("Name the place you're going to the way you'd search for it: a room code "
                                  "like D103, a hall like A1, or a service like the library."),
                     "suggestions": dest_answer.get("suggestions", [])}
         origin, failed = self.resolve_place(frm)
         if origin is None:
-            return self._bad_start(frm, failed)
+            return self._bad_start(said_from, failed)
         if dest_answer.get("several"):
             dest, _ = self._nearest_of_several(origin, dest_answer["several"], None)
         else:

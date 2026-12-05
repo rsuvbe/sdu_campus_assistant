@@ -82,3 +82,45 @@ def test_the_wi_fi_zone_from_outside_goes_in_by_the_nearest_door_then_to_the_lob
 def test_a_trip_between_rooms_is_as_before(visitor):
     a = ask(visitor, "from F204 to D103")
     assert a["map"]["code"] == "D103" and a["directions"]["from"]["code"] == "F204"
+
+
+# ------------------------------------- the card's "Starting from", in any case
+@pytest.mark.parametrize("frm, start", [
+    ("стадиона", "SPORTS-GROUND"),
+    ("от стадиона", "SPORTS-GROUND"),
+    ("к стадиону", "SPORTS-GROUND"),
+    ("общежития", "STUDENT-HOUSE"),
+    ("из общежития", "STUDENT-HOUSE"),
+    ("Студенческого дома", "STUDENT-HOUSE"),
+    ("сду лайф центра", "SDU-LIFE"),
+    ("спортзала", "SDU-LIFE"),
+    ("SDU Life-тан", "SDU-LIFE"),
+    ("жатақханадан", "STUDENT-HOUSE"),
+    ("красного зала", "RED-HALL"),
+    ("D103-тен", "D103"),
+    ("from D103", "D103"),
+])
+def test_the_start_field_reads_a_place_in_any_case(visitor, frm, start):
+    r = visitor.get("/api/route", params={"to": "F204", "from": frm, "lang": "ru"}).json()
+    assert r["kind"] == "route", (frm, r)
+    assert r["from"]["code"] == start, frm
+
+
+@pytest.mark.parametrize("frm", ["главного входа", "от главного входа", "басты кіреберістен"])
+def test_the_entrance_in_another_case_is_the_entrance(visitor, frm):
+    r = visitor.get("/api/route", params={"to": "F204", "from": frm}).json()
+    assert r["kind"] == "route" and r["from"].get("exit") == "EXIT_F1_MAIN", frm
+
+
+@pytest.mark.parametrize("to, code", [("стадиона", "SPORTS-GROUND"), ("библиотеки", "LIBRARY"),
+                                      ("кітапханаға", "LIBRARY")])
+def test_the_destination_reads_in_any_case_too(visitor, to, code):
+    r = visitor.get("/api/route", params={"to": to, "from": "D103"}).json()
+    assert r["kind"] == "route" and r["to"]["code"] == code, to
+
+
+def test_what_isnt_understood_is_said_back_as_it_was_typed(visitor):
+    r = visitor.get("/api/route", params={"to": "F204", "from": "абракадабра", "lang": "ru"}).json()
+    assert r["kind"] == "route_error" and "абракадабра" in r["title"]
+    r = visitor.get("/api/route", params={"to": "абракадабры", "from": "D103", "lang": "ru"}).json()
+    assert r["kind"] == "route_error" and "абракадабры" in r["title"]
