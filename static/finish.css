@@ -742,6 +742,8 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
 body[data-visitor] .site-nav .nav-week, body[data-visitor] .site-nav .nav-me,
 body[data-visitor] #timetable-link, body[data-visitor] #profile-link,
 body[data-visitor] .bar-profile { display: none !important; }
+/* the timetable page: the pass for a visitor, the week for an account holder, from the first paint */
+body[data-visitor] .sch #member, body:not([data-visitor]) .sch #visitor { display: none !important; }
 
 
 /* a door out: the passage it is reached by (walls in the walls layer, the corridor's floor

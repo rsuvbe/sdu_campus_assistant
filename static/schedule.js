@@ -19,16 +19,32 @@ let shown = null;              // the class on the card
 
 /* ---------------------------------------------------------------- loading */
 async function boot() {
-  const res = await fetch("/api/auth/me");
-  if (res.status === 401) { location.replace("/login?next=%2Fschedule"); return; }
-  const { user } = await res.json();
-  if (user.role === "visitor") { $("#visitor").hidden = false; return; }
-  $("#member").hidden = false;
+  // the server marks a visitor's page (<body data-visitor>, finish.css shows them #visitor),
+  // and brings an account holder's week inside the page (#page-data): drawn at once
+  if (document.body.hasAttribute("data-visitor")) return;
   setupReminders();
-  await loadWeek();
+  const carried = $("#page-data");
+  if (carried) {
+    classes = JSON.parse(carried.textContent).classes;
+    changed();
+    loadRooms();
+  } else {
+    await loadWeek();
+  }
   if (location.hash === "#import") openImport();
 }
 
+// the room picker on the form: not needed for the first paint
+async function loadRooms() {
+  try {
+    const rooms = await fetch("/api/rooms");
+    if (rooms.status === 401) { location.replace("/login?next=%2Fschedule"); return; }
+    if (rooms.ok) $("#tt-rooms").innerHTML = (await rooms.json())
+      .map((r) => `<option value="${esc(r.value)}" label="${esc(r.label)}"></option>`).join("");
+  } catch { /* the form still takes a typed room; the server checks it */ }
+}
+
+// without the carried week (an old page from the cache): both at once, as before
 async function loadWeek() {
   try {
     const [week, rooms] = await Promise.all([fetch("/api/schedule"), fetch("/api/rooms")]);

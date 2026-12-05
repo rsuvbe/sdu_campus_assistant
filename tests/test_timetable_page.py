@@ -452,3 +452,41 @@ def test_a_visitor_sees_the_same_sections_on_every_page(visitor, me):
         assert "data-visitor" not in me.get(path).text, path
     css = (Path(__file__).resolve().parent.parent / "static" / "finish.css").read_text()
     assert "body[data-visitor] .site-nav .nav-week" in css
+
+
+def carried(page) -> dict | None:
+    m = re.search(r'<script type="application/json" id="page-data">(.*?)</script>', page.text, re.S)
+    return json.loads(m.group(1)) if m else None
+
+
+def test_an_account_holders_week_comes_inside_the_page(me):
+    """The timetable appeared a moment after the page: it waited for three requests
+    in a row. The week now travels in the page, before any of its scripts."""
+    assert carried(me.get("/schedule")) == {"classes": []}
+    me.post("/api/schedule", json=INF304)
+    page = me.get("/schedule")
+    assert carried(page) == me.get("/api/schedule").json()
+    body = page.text.index("<body")
+    assert body < page.text.index('id="page-data"') < page.text.index("/static/schedule.js")
+
+
+def test_a_visitors_timetable_page_carries_nothing(visitor):
+    assert carried(visitor.get("/schedule")) is None
+
+
+def test_a_class_name_cannot_end_the_carried_data(me):
+    me.post("/api/schedule", json={**INF304, "subject": "</script><b>x"})
+    page = me.get("/schedule")
+    assert "</script><b>x" not in page.text
+    assert carried(page)["classes"][0]["subject"] == "</script><b>x"
+
+
+def test_the_sections_need_no_script_to_show():
+    """The map's Timetable and Profile links, and the timetable page's two halves,
+    are shown or hidden by the server's mark on <body>, not after a request."""
+    index_html = (STATIC / "index.html").read_text()
+    assert re.search(r'id="timetable-link"[^>]*>', index_html) and " hidden>" not in re.search(r'<a[^>]*id="timetable-link"[^>]*>', index_html).group(0)
+    assert " hidden" not in re.search(r'<a[^>]*id="profile-link"[^>]*>', index_html).group(0)
+    schedule_html = (STATIC / "schedule.html").read_text()
+    assert '<div class="sch-page" id="member">' in schedule_html
+    assert "body[data-visitor] .sch #member" in (STATIC / "finish.css").read_text()

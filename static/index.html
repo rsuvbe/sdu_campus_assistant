@@ -18,7 +18,7 @@
 <link rel="preload" href="/static/fonts/onest-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/fonts/onest.css?v=1">
 <link rel="stylesheet" href="/static/styles.css?v=120">
-<link rel="stylesheet" href="/static/finish.css?v=33">
+<link rel="stylesheet" href="/static/finish.css?v=34">
 </head>
 <body class="app-body">
 <a class="skip" href="#q">Skip to search</a>
@@ -77,16 +77,16 @@
       <a title="Map" class="nav-map" href="/" data-view="home" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span>Map</span></a>
       <a title="Directory" class="nav-dir" href="/directory" data-view="directory"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Directory</span></a>
       <a title="Events" class="events-link" href="/events"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Events</span></a>
-      <a title="Timetable" class="events-link" id="timetable-link" href="/schedule" hidden><svg class="i" aria-hidden="true"><use href="#i-week"/></svg><span>Timetable</span></a>
-      <a class="nav-me" id="profile-link" data-profile href="/profile" aria-label="Your profile" title="Your profile" hidden><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span>Profile</span></a>
+      <a title="Timetable" class="events-link" id="timetable-link" href="/schedule"><svg class="i" aria-hidden="true"><use href="#i-week"/></svg><span>Timetable</span></a>
+      <a class="nav-me" id="profile-link" data-profile href="/profile" aria-label="Your profile" title="Your profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span>Profile</span></a>
     </nav>
     <div class="bar-end">
       <div class="theme-switch lang-switch" data-lang-switch></div>
       <div class="theme-switch" data-theme-switch></div>
-      <div class="account" id="account" hidden>
-        <span class="who" id="account-who"></span>
-        <a class="icon-btn square bar-profile" data-profile hidden href="/profile" aria-label="Your profile" title="Your profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg></a>
-        <button type="button" class="icon-btn" id="signout">
+      <div class="account" id="account">
+        <span class="who" id="account-who" hidden></span>
+        <a class="icon-btn square bar-profile" data-profile href="/profile" aria-label="Your profile" title="Your profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg></a>
+        <button type="button" class="icon-btn" id="signout" hidden>
           <svg class="i" aria-hidden="true"><use href="#i-out"/></svg><span id="signout-label">Sign out</span>
         </button>
       </div>

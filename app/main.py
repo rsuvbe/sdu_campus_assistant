@@ -11,6 +11,7 @@ signed-in SDU account; see app/auth.py for the rules.
 import functools
 import base64
 import hashlib
+import json
 import os
 import re
 import time
@@ -1457,14 +1458,22 @@ def safe_next(path: str | None) -> str:
     return "/"
 
 
-def page_file(request: Request, name: str, visitor: bool = False) -> Response:
+def page_file(request: Request, name: str, visitor: bool = False, data: dict | None = None) -> Response:
     """A page in the interface language (US21, app/pages.py), with the ETag of what
     is sent; 304 when the browser already has it. A visitor's page is marked
     (<body data-visitor>), so every page's sections leave out what needs an account
-    (the timetable, the profile) the same way, before any script runs."""
+    (the timetable, the profile) the same way, before any script runs. `data`, when
+    given, travels inside the page (<script id="page-data">), so what it draws is
+    there on the first paint instead of after a round trip."""
     body = render_page(STATIC_DIR / name, i18n.current())
     if visitor:
         body = re.sub(rb"<body\b([^>]*)>", rb"<body\1 data-visitor>", body, count=1)
+    if data is not None:
+        # "<" escaped, so nothing in it (a class called "</script>") can end the tag
+        blob = json.dumps(jsonable_encoder(data), ensure_ascii=False).replace("<", "\\u003c").encode()
+        # first thing in <body>, so it is there before any of the page's scripts run
+        carried = b'\n<script type="application/json" id="page-data">' + blob + b"</script>"
+        body = re.sub(rb"(<body\b[^>]*>)", lambda m: m.group(1) + carried, body, count=1)
     tag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {**PAGE_HEADERS, "ETag": tag, "Vary": "Cookie"}
     if tag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
@@ -1472,15 +1481,18 @@ def page_file(request: Request, name: str, visitor: bool = False) -> Response:
     return Response(body, media_type="text/html; charset=utf-8", headers=headers)
 
 
-def _page(request: Request, name: str):
+def _page(request: Request, name: str, data=None):
     """A page behind the door: the file, or the sign-in page, which brings the
-    visitor back here (with its question, /?ask=...) once they are in."""
+    visitor back here (with its question, /?ask=...) once they are in. `data(user)`,
+    for an account holder, is what the page carries in (page_file)."""
     user = users.session_user(request.cookies.get(SESSION_COOKIE))
     if not user:
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         target = "/login" if here == "/" else f"/login?next={quote(here, safe='')}"
         return RedirectResponse(target, status_code=303)
-    return page_file(request, name, visitor=user.get("role") == "visitor")
+    visitor = user.get("role") == "visitor"
+    return page_file(request, name, visitor=visitor,
+                     data=data(user) if data and not visitor else None)
 
 
 @app.get("/", include_in_schema=False)
@@ -1513,7 +1525,8 @@ def service_worker(request: Request):
 
 @app.get("/schedule", include_in_schema=False)
 def schedule_page(request: Request):
-    return _page(request, "schedule.html")
+    """The timetable, with your week inside the page: the grid is drawn at once."""
+    return _page(request, "schedule.html", data=schedule)
 
 
 @app.get("/login", include_in_schema=False)
