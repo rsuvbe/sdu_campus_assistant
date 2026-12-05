@@ -130,6 +130,11 @@ Sign in, search, take a route, open the timetable, /admin as an administrator; r
 
 - **Vercel's own deploys:** once the redirect is live, Vercel needs no new deploys; it can
   stay connected to the repository or be disconnected (Vercel project > Settings > Git).
+- **Never delete the Vercel project or its Neon integration.** The Neon database was created
+  through Vercel's integration and is managed from there: removing either deletes the
+  database, with every account, report and timetable. To leave Vercel entirely, first move
+  the database to a Neon account of its own (Neon > Settings > Transfer project, or a dump
+  and restore).
 
 ## Going back
 
