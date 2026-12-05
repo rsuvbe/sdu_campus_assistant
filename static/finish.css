@@ -525,3 +525,65 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
   .site-nav { display: flex; justify-content: space-between; }
   .site-nav a, .site-nav a.events-link { flex: 1 1 auto; min-width: 0; }
 }
+
+/* ================================================================ the editorial voice, carried into the account pages
+   Profile, timetable and administration speak as the events page does: the display serif
+   in capitals for what a section is called, fine ruled lines where boxes stood. What is
+   a tool stays a tool: the week's grid, the forms, the buttons, your SDU card. */
+
+/* ---------------------------------------------------------------- profile */
+#member.profile-grid > .profile-title { grid-column: 1 / -1; order: -1; margin: 0 0 calc(var(--s2) * -1); }
+.id-name { font-family: var(--display); font-weight: 400; font-size: clamp(1.45rem, 1.1rem + .9vw, 1.9rem); line-height: 1.05; letter-spacing: 0; }
+#member.profile-grid .tt-card, #member.profile-grid .pw-card {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  border-top: 1px solid var(--line-2); padding-left: 0; padding-right: 0; animation: none;
+}
+#member.profile-grid .section-title:not(.page-title) {
+  font-family: var(--display); font-weight: 400; text-transform: uppercase;
+  font-size: clamp(1.4rem, 1.05rem + 1vw, 2rem); line-height: 1.05; letter-spacing: .01em;
+}
+#member.profile-grid .delete-card .section-title { color: var(--alarm); }
+@media (min-width: 1100px) {
+  #member.profile-grid { row-gap: 0; }
+  #member.profile-grid > .profile-title { margin-bottom: var(--s6); }
+  #member.profile-grid .id-card { grid-row: 2 / span 5; }
+  #member.profile-grid .tt-card, #member.profile-grid .pw-card { padding-top: var(--s6); padding-bottom: var(--s8); }
+}
+@media (max-width: 1099px) {
+  #member.profile-grid .tt-card, #member.profile-grid .pw-card { padding-top: var(--s5); padding-bottom: var(--s5); }
+}
+
+/* ---------------------------------------------------------------- timetable */
+.sch-dayhead b { font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1; letter-spacing: 0; }
+.sch-next-title { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(1.4rem, 1.1rem + .8vw, 1.9rem); line-height: 1.05; letter-spacing: .01em; }
+.sch-remind { background: none; border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line-2); padding: var(--s5) 0 0; }
+.sch-remind .sec-title, .sch-sub-title {
+  font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em;
+}
+.sch-remind .sec-title { font-size: clamp(1.3rem, 1.05rem + .7vw, 1.7rem); line-height: 1.05; }
+.sch-sub-title { font-size: 1.2rem; line-height: 1.1; }
+.sch-sub { border-top-color: var(--line-2); }
+
+/* ---------------------------------------------------------------- administration */
+.adm-tabs { gap: 0 var(--s5); margin-top: var(--s3); border-bottom: 1px solid var(--line-2); }
+.adm-tabs .chip {
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 2px;
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--ink-2); font-size: var(--t-15); position: relative;
+  transition: color 220ms var(--soft);
+}
+.adm-tabs .chip::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--dest);
+  transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--soft);
+}
+.adm-tabs .chip:hover { color: var(--ink); background: none; }
+.adm-tabs .chip[aria-selected="true"] { background: none; border: 0; color: var(--ink); }
+.adm-tabs .chip[aria-selected="true"]::after { transform: none; }
+.adm-tabs .chip[aria-selected="true"] .adm-count { color: var(--dest); }
+.adm-list, .adm-log { gap: 0; border-top: 1px solid var(--line-2); }
+.adm-row, .adm-log-row { background: none; border: 0; border-radius: 0; border-bottom: 1px solid var(--line-2); padding: var(--s4) 0; }
+.adm-row { transition: background 260ms var(--soft); }
+.adm-row:hover { background: color-mix(in srgb, var(--dest-soft) 35%, transparent); }
+.adm-empty { border: 0; border-radius: 0; padding: var(--s4) 0; }
+.adm-list:has(> .adm-empty), .adm-list:has(> li > .adm-empty) { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .adm-tabs .chip::after { transition: none; } }
