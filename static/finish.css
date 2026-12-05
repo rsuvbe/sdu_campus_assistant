@@ -322,7 +322,9 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 /* the band says where (floor and block); the plan beside the panel shows the room,
    so the card's own little plan is kept for the phone, where the plan is half hidden */
 @media (min-width: 768px) {
-  .answer .card-id { grid-template-columns: minmax(0, 1fr); }
+  /* a folded answer too: with no little plan there is no column to keep for it,
+     or its title and line fall into 56px and break inside words */
+  .answer .card-id, .turn.past .answer .card-id { grid-template-columns: minmax(0, 1fr); }
   .answer .card-id .portrait { display: none; }
 }
 .answer .card-band { justify-content: flex-start; }
