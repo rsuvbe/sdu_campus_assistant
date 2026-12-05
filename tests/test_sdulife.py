@@ -528,7 +528,7 @@ def test_the_map_is_one_campus_with_the_grounds_under_every_floor():
     assert len({(f["width"], f["height"]) for f in floors}) == 1
     middle = [{b["id"]: (b["y0"] + b["y1"]) / 2 for b in f["blocks"]} for f in floors]
     assert all(abs(m["G"] - middle[0]["G"]) < 1 for m in middle)
-    assert {b["code"] for b in grounds["buildings"]} == {"SDU-LIFE", "STUDENT-HOUSE"}
+    assert {b["code"] for b in grounds["buildings"]} == {"SDU-LIFE", "STUDENT-HOUSE", "SPORTS-GROUND"}
     pts = [p for b in grounds["buildings"] for p in b["points"]] + [p for g in grounds["grounds"] for p in g["points"]]
     assert all(0 <= x <= floors[0]["width"] and 0 <= y <= floors[0]["height"] for x, y in pts)
     life = next(b for b in grounds["buildings"] if b["code"] == "SDU-LIFE")

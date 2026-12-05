@@ -66,6 +66,29 @@ BUILDINGS = [
           "say": ["Outside, walk west to the drive and turn left.",
                   "Follow the drive south: the Student House is on your right."]},
      ]},
+    # an open field, not a building: drawn as grounds are (`ground`), reached the same way
+    {"code": "SPORTS-GROUND", "label": "Sports ground", "sub": "", "spoken": "the sports ground",
+     "ground": True,
+     "aliases": ["sports ground", "sport ground", "sports field", "sport field", "sportsground",
+                 "football field", "football pitch", "stadium", "спортплощадка", "спорт площадка",
+                 "спортивная площадка", "спортплощадку", "спортивную площадку", "футбольное поле",
+                 "стадион", "спорт алаңы", "спорт алаңына", "футбол алаңы", "стадионға",
+                 # the Kazakh question is read with ң as н (app/questions/kk.py)
+                 "спорт аланы", "спорт аланына", "футбол аланы"],
+     "halls": {},
+     "about": "The sports ground is the open field west of the main building, across the drive, "
+              "between the Student House and SDU Life Centre.",
+     "outline": [(207, 670), (305, 670), (305, 735), (207, 735)],
+     "ways": [
+         {"exit": "west entrance by Block G",
+          "walk": [(403, 561), (350, 561), (350, 700), (305, 700)],
+          "say": ["Outside, walk west to the drive and turn left.",
+                  "Follow the drive south a little way: the sports ground is on your right."]},
+         {"exit": "west exit beside Doner House",
+          "walk": [(411, 474), (350, 474), (350, 700), (305, 700)],
+          "say": ["Outside, walk west to the drive and turn left.",
+                  "Follow the drive south, past the Student House: the sports ground is on your right."]},
+     ]},
 ]
 
 # Places of the main building the plans draw but don't list as rooms: shown
@@ -86,7 +109,6 @@ SPOTS = [
 OTHER_BUILDINGS = [[(134, 636), (170, 636), (170, 741), (134, 741)]]
 
 GROUNDS = [
-    {"label": "Sports ground", "outline": [(207, 670), (305, 670), (305, 735), (207, 735)]},
     {"label": None, "outline": [(207, 627), (266, 627), (266, 658), (207, 658)]},
     {"label": None, "outline": [(270, 637), (304, 637), (304, 656), (270, 656)]},
     {"label": None, "outline": [(120, 313), (158, 313), (158, 392), (120, 392)]},
@@ -172,7 +194,7 @@ def build_grounds() -> dict:
         points = [to_site(*p) for p in b["outline"]]
         x, y = _centre(points)
         buildings.append({"code": b["code"], "label": b["label"], "sub": b["sub"], "ask": b["label"],
-                          "x": x, "y": y, "points": points})
+                          "x": x, "y": y, "points": points, "ground": b.get("ground", False)})
     # over the wings, east of the corridor: clear of the Student House's name
     main_x, main_y = from_plan(600, 1480)
     return {

@@ -1086,7 +1086,7 @@ function drawGrounds(svg) {
   });
   g0.others.forEach((o) => el("polygon", { class: "other-building", points: path(o) }, ground));
   g0.buildings.forEach((b) => {
-    const g = el("g", { class: "room t-building", "data-code": b.code, tabindex: "0", role: "button",
+    const g = el("g", { class: `room t-building${b.ground ? " t-ground" : ""}`, "data-code": b.code, tabindex: "0", role: "button",
                         "aria-label": t("Show {place}", { place: b.label }) }, named);
     el("polygon", { points: path(b.points) }, g);
     el("text", { class: "campus-name", x: b.x, y: b.y }, g).textContent = b.label;
