@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/static/fonts/playfair.css?v=1">
 <link rel="stylesheet" href="/static/styles.css?v=118">
 <link rel="stylesheet" href="/static/auth.css?v=82">
-<link rel="stylesheet" href="/static/finish.css?v=27">
+<link rel="stylesheet" href="/static/finish.css?v=28">
 </head>
 <body class="profile-body">
 
@@ -86,12 +86,10 @@
         <div class="id-photo" id="p-initials" aria-hidden="true"></div>
         <div class="id-who">
           <p class="id-name" id="p-headline"></p>
-          <p class="id-role">Campus Assistant account</p>
+          <p class="id-role" id="p-email"></p>
         </div>
       </div>
       <dl class="fields">
-        <div class="wide"><dt>Full name</dt><dd id="p-name"></dd></div>
-        <div class="wide"><dt>University email</dt><dd id="p-email"></dd></div>
         <div class="wide"><dt>Student ID</dt><dd id="p-id"></dd></div>
       </dl>
       <div class="id-foot">
@@ -103,7 +101,9 @@
     <section class="pw-card" aria-labelledby="pw-title">
       <h2 class="section-title" id="pw-title">Change password</h2>
       <p class="auth-lead">You'll stay signed in here; anywhere else signed in with the old password is signed out.</p>
-      <form id="pw-form" novalidate autocomplete="on">
+      <!-- used a few times a year: the form opens on demand instead of filling the page -->
+      <button type="button" class="btn-line pw-open" id="pw-open" aria-expanded="false" aria-controls="pw-form">Change password</button>
+      <form id="pw-form" novalidate autocomplete="on" hidden>
         <input type="text" name="username" id="p-username" autocomplete="username" hidden>
         <div class="field" id="field-current_password">
           <label for="current_password">Current password</label>
@@ -192,6 +192,6 @@
 <script src="/static/theme.js?v=8"></script>
 <script src="/static/reveal.js?v=1"></script>
 <script src="/static/reminders.js?v=3"></script>
-<script src="/static/profile.js?v=12"></script>
+<script src="/static/profile.js?v=13"></script>
 </body>
 </html>

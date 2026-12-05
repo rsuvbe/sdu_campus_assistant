@@ -68,7 +68,6 @@ async function load() {
   if (staff) nameParts = user.email.split("@")[0].split(/[.-]/).filter((part) => part.length >= 3);
   // a member of staff signs in with their name, and has no student number
   $("#p-band-role").textContent = staff ? t("Staff") : t("Student");
-  $("#p-name").textContent = user.full_name || t("Not given");
   // the card is headed by the name; without one on file, by the student ID.
   // The photo slot holds the initials, or the SDU mark when there is no name.
   const headline = $("#p-headline");
@@ -249,6 +248,13 @@ async function submit(event) {
 }
 
 $("#pw-form").addEventListener("submit", submit);
+// the password form opens on demand
+$("#pw-open").addEventListener("click", () => {
+  $("#pw-form").hidden = false;
+  $("#pw-open").hidden = true;
+  $("#pw-open").setAttribute("aria-expanded", "true");
+  $("#current_password").focus();
+});
 
 /* ------------------------------------------------------------ delete the account */
 // Two steps: the button opens a password field, and only "Delete for good" with

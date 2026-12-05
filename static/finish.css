@@ -720,3 +720,17 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   .adm-tabs::-webkit-scrollbar { display: none; }
   .adm-tabs .chip { flex: 0 0 auto; white-space: nowrap; }
 }
+
+/* ---------------------------------------------------------------- profile, tightened (2026-12-05)
+   The card says each thing once: the name heads it, the address under the name, the student
+   number below; the password form opens on demand; and when the week has classes, the glance
+   at it speaks for itself, without the paragraph that describes the timetable page. */
+.id-role { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pw-open { justify-self: start; min-height: 44px; }
+.pw-card > form:not([hidden]) { animation: settle 360ms var(--soft) both; }
+.tt-link:has(#tt-glance:not([hidden])) > .auth-lead { display: none; }
+@media (min-width: 1100px) {
+  .pw-card > .pw-open { grid-column: 2; grid-row: 1; margin-top: 4px; }
+  /* the settings rows share one left edge for what they do and one for the control */
+  .delete-card { grid-template-columns: minmax(0, 300px) minmax(0, 460px); }
+}
