@@ -425,9 +425,12 @@ function openImport() {
   importStep("pick");
   $("#im-file").value = "";
   openDialog($("#import"));
-  // the text reader (about 4 MB, once) loads while the screenshot is chosen
-  warmReader().catch(() => { reader = null; });
 }
+// the text reader (about 4 MB, once) loads while the screenshot is chosen: from
+// the moment the file picker is asked for, or a picture is dragged over
+const warmOnce = () => warmReader().catch(() => { reader = null; });
+$("#im-file").addEventListener("click", warmOnce);
+$("#im-drop").addEventListener("dragenter", warmOnce);
 
 /* The text reader, started as the dialog opens and kept until a reading ends.
    `onReaderLog` is where its progress goes, set by the reading under way. */
