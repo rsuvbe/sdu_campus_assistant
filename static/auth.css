@@ -600,6 +600,26 @@ a.btn-go { text-decoration: none; }
   .im-layout { grid-template-columns: minmax(0, 1fr); }
   .im-shot img { max-height: 180px; }
   .im-table input[type="text"], .im-table input[type="time"], .im-table select { font-size: 16px; }
+  /* US24: on a phone each class read off the screenshot is a card of its own,
+     not a row too wide for the screen: the course, the day, its two hours side
+     by side, then the room, each field wide enough to read */
+  .im-table-wrap { overflow-x: visible; }
+  .im-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .im-table, .im-table tbody { display: block; }
+  .im-table tr {
+    display: grid; gap: 6px var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--line);
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "keep subject subject" ". day day" ". start end" ". room room";
+  }
+  .im-table td { display: block; padding: 0; border-top: 0; min-width: 0; width: auto; }
+  .im-table td:nth-child(1) { grid-area: keep; }
+  .im-table td:nth-child(2) { grid-area: subject; min-width: 0; }
+  .im-table td:nth-child(3) { grid-area: day; width: auto; }
+  .im-table td:nth-child(4) { grid-area: start; width: auto; }
+  .im-table td:nth-child(5) { grid-area: end; width: auto; }
+  .im-table td:nth-child(6) { grid-area: room; min-width: 0; }
+  .im-table td input[type="text"], .im-table td input[type="time"], .im-table td select { width: 100%; min-height: 44px; }
+  .im-table input[type="checkbox"] { margin: 13px 4px; }
 }
 
 /* ---------------------------------------------------------------- US26, US27: the administrators' page */
