@@ -981,19 +981,10 @@ a.dir-row { color: inherit; text-decoration: none; }
 .plan .room polygon, .plan .room circle { fill: var(--map-room); stroke: var(--map-wall); stroke-width: 1.6; stroke-linejoin: round; }
 .plan .room text { fill: var(--map-ink); font-size: 15px; font-weight: 700; text-anchor: middle; pointer-events: none; transition: opacity .2s; }
 .plan .room text.sub { font-size: 12px; font-weight: 500; opacity: .75; }
-/* a numbered room that holds an office: tinted, its name under the code */
-.plan .room.has-svc polygon { fill: color-mix(in srgb, var(--peach) 16%, var(--map-room)); }
+/* every room the same paper: the plan reads as one building; what a room is shows in its
+   name, its icon and the search, not in five near-identical tints nobody had a key for */
 .plan .room text.svc-name { font-size: 11px; font-weight: 600; fill: color-mix(in srgb, var(--map-ink) 80%, transparent); }
 .plan .room text.barrel { font-size: 19px; font-weight: 800; letter-spacing: .02em; opacity: .5; }
-.plan .room.t-lab polygon, .plan .room.t-lab circle { fill: color-mix(in srgb, var(--exit) 7%, var(--map-room)); }
-.plan .room.t-hall polygon, .plan .room.t-hall circle { fill: color-mix(in srgb, var(--map-ink) 8%, var(--map-room)); }
-.plan .room.t-spec polygon, .plan .room.t-spec circle,
-.plan .room.t-food polygon, .plan .room.t-food circle { fill: color-mix(in srgb, var(--peach) 18%, var(--map-room)); }
-.plan .room.t-shop polygon, .plan .room.t-sport polygon { fill: color-mix(in srgb, var(--peach) 9%, var(--map-room)); }
-.plan .room.t-wc polygon, .plan .room.t-wc_staff polygon, .plan .room.t-info polygon,
-.plan .room.t-wardrobe polygon, .plan .room.t-office polygon { fill: color-mix(in srgb, var(--map-ink) 5%, var(--map-room)); }
-.plan .room.t-study polygon, .plan .room.t-study circle,
-.plan .room.t-library polygon, .plan .room.t-library circle { fill: color-mix(in srgb, var(--exit) 5%, var(--map-room)); }
 .plan .fixture { fill: color-mix(in srgb, var(--map-slab) 55%, var(--map-room)); stroke: color-mix(in srgb, var(--map-wall) 60%, transparent); stroke-width: 1.4; pointer-events: none; }
 .plan .room.approx polygon, .plan .room.approx circle { stroke-dasharray: 7 5; opacity: .85; }
 .plan .room { cursor: pointer; }
