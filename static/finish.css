@@ -741,7 +741,3 @@ body[data-visitor] .site-nav .nav-week, body[data-visitor] .site-nav .nav-me,
 body[data-visitor] #timetable-link, body[data-visitor] #profile-link,
 body[data-visitor] .bar-profile { display: none !important; }
 
-/* the sports ground: a place you can be shown the way to, still drawn as an open field */
-.plan .room.t-building.t-ground polygon { fill: color-mix(in srgb, var(--exit) 12%, var(--map-bg)); stroke: color-mix(in srgb, var(--exit) 45%, transparent); stroke-width: 3; }
-.plan .room.t-building.t-ground text.campus-name { fill: color-mix(in srgb, var(--exit) 80%, var(--map-ink)); font-size: calc(12px / var(--zs)); }
-.plan .room.t-building.t-ground:hover polygon, .plan .room.t-building.t-ground:focus-visible polygon { fill: color-mix(in srgb, var(--exit) 22%, var(--map-bg)); stroke: var(--exit); }
