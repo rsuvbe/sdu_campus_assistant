@@ -411,11 +411,6 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 }
 
 /* ---------------------------------------------------------------- sign-in: the photo as a title page */
-.entrance::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(to right, rgba(255, 255, 255, .10) 1px, transparent 1px);
-  background-size: 25% 100%; background-position: -1px 0;
-}
 .entrance-top { padding-bottom: var(--s4); border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .entrance-bottom { max-width: 40rem; }
 .entrance-line {
@@ -592,7 +587,7 @@ body[data-view="directory"] #services-page { animation: settle 360ms var(--soft)
 
 /* ================================================================ sign-in, rethought (2026-12-05)
    One form, one way in for visitors under it, nothing that repeats the tabs. The form side
-   is plain paper: the ruled columns stay on the photo, where they line up with its text. */
+   is paper with the plan on it; the photo carries no grid. */
 .entrance-tools { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
 .auth-panel { background-image: none; }
 @media (min-width: 1024px) {
@@ -668,7 +663,6 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
     -webkit-mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .55) calc(100% - var(--fade)), transparent);
     mask: linear-gradient(to right, #000 calc(100% - var(--fade) * 2), rgba(0, 0, 0, .55) calc(100% - var(--fade)), transparent);
   }
-  .entrance::after { right: calc(var(--fade) * 2.2); }
   .auth-panel { padding-left: calc(var(--fade) + clamp(24px, 2.6vw, 48px)); }
   .entrance-haze { display: none; }
 }
