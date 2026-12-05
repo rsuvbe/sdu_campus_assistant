@@ -647,6 +647,8 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   .auth-panel::after {
     z-index: -1; inset: 0;
     background: radial-gradient(closest-side, var(--paper) 55%, color-mix(in srgb, var(--paper) 0%, transparent))
-                50% 50% / min(720px, 92%) 100% no-repeat;
+                0% 50% / min(760px, 100%) 100% no-repeat;
   }
+  /* the form close to the seam, beside the photo; the plan has the sheet's far side */
+  .auth-panel { justify-content: flex-start; padding-left: clamp(40px, 5vw, 104px); padding-right: var(--s6); }
 }
