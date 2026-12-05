@@ -734,3 +734,9 @@ input:-webkit-autofill, input:-webkit-autofill:hover {
   /* the settings rows share one left edge for what they do and one for the control */
   .delete-card { grid-template-columns: minmax(0, 300px) minmax(0, 460px); }
 }
+
+/* a visitor has no account, so no timetable and no profile: the same sections on every page
+   (the server marks a visitor's page, <body data-visitor>, before any script runs) */
+body[data-visitor] .site-nav .nav-week, body[data-visitor] .site-nav .nav-me,
+body[data-visitor] #timetable-link, body[data-visitor] #profile-link,
+body[data-visitor] .bar-profile { display: none !important; }

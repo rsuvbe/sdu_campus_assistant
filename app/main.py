@@ -1444,10 +1444,14 @@ def safe_next(path: str | None) -> str:
     return "/"
 
 
-def page_file(request: Request, name: str) -> Response:
+def page_file(request: Request, name: str, visitor: bool = False) -> Response:
     """A page in the interface language (US21, app/pages.py), with the ETag of what
-    is sent; 304 when the browser already has it."""
+    is sent; 304 when the browser already has it. A visitor's page is marked
+    (<body data-visitor>), so every page's sections leave out what needs an account
+    (the timetable, the profile) the same way, before any script runs."""
     body = render_page(STATIC_DIR / name, i18n.current())
+    if visitor:
+        body = re.sub(rb"<body\b([^>]*)>", rb"<body\1 data-visitor>", body, count=1)
     tag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {**PAGE_HEADERS, "ETag": tag, "Vary": "Cookie"}
     if tag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
@@ -1458,11 +1462,12 @@ def page_file(request: Request, name: str) -> Response:
 def _page(request: Request, name: str):
     """A page behind the door: the file, or the sign-in page, which brings the
     visitor back here (with its question, /?ask=...) once they are in."""
-    if not users.session_user(request.cookies.get(SESSION_COOKIE)):
+    user = users.session_user(request.cookies.get(SESSION_COOKIE))
+    if not user:
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         target = "/login" if here == "/" else f"/login?next={quote(here, safe='')}"
         return RedirectResponse(target, status_code=303)
-    return page_file(request, name)
+    return page_file(request, name, visitor=user.get("role") == "visitor")
 
 
 @app.get("/", include_in_schema=False)

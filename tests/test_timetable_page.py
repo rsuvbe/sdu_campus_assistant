@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -439,3 +440,15 @@ def test_a_calendar_link_opens_only_its_own_week(me, them, visitor):
         body = calendar.get("/" + mine.split("://", 1)[1].split("/", 1)[1]).text
     assert "INF 304" in body and "MDE 289" not in body
     assert visitor.get("/api/calendar/subscription").status_code == 403
+
+
+def test_a_visitor_sees_the_same_sections_on_every_page(visitor, me):
+    """The map hid the timetable and the profile from a visitor while the events page
+    showed them: every page is now marked for a visitor and the sections follow it."""
+    for path in ("/", "/directory", "/events", "/schedule", "/profile"):
+        page = visitor.get(path)
+        assert page.status_code == 200, path
+        assert re.search(r"<body\b[^>]* data-visitor>", page.text), path
+        assert "data-visitor" not in me.get(path).text, path
+    css = (Path(__file__).resolve().parent.parent / "static" / "finish.css").read_text()
+    assert "body[data-visitor] .site-nav .nav-week" in css
