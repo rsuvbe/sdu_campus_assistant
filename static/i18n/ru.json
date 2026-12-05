@@ -801,7 +801,8 @@
   "{room} · Floor {floor}, Block {block}": "{room} · Этаж {floor}, блок {block}",
   "{subject} in {n} min": "{subject} через {n} мин",
   "{subject}, {day} {start} to {end}, {room}": "{subject}, {day} с {start} до {end}, {room}",
-  "{subject}: choose its room from the list, or untick it.": "{subject}: выберите аудиторию из списка или снимите отметку."
+  "{subject}: choose its room from the list, or untick it.": "{subject}: выберите аудиторию из списка или снимите отметку.",
+  "The table runs off the edge of the screenshot, so the hours or days past it aren't here. Take another screenshot of the rest and add it to these.": "Таблица не поместилась в скриншот целиком: часов или дней за его краем здесь нет. Сделайте скриншот остальной части и добавьте к этим парам."
  },
  "answers": {
   " along Block {block}": " вдоль блока {block}",

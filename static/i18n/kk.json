@@ -757,7 +757,8 @@
   "{room} · Floor {floor}, Block {block}": "{room} · {floor}-қабат, {block} блогы",
   "{subject} in {n} min": "{subject} — {n} минуттан кейін",
   "{subject}, {day} {start} to {end}, {room}": "{subject}, {day} {start}–{end}, {room}",
-  "{subject}: choose its room from the list, or untick it.": "{subject}: тізімнен аудиторияны таңдаңыз немесе белгіні алыңыз."
+  "{subject}: choose its room from the list, or untick it.": "{subject}: тізімнен аудиторияны таңдаңыз немесе белгіні алыңыз.",
+  "The table runs off the edge of the screenshot, so the hours or days past it aren't here. Take another screenshot of the rest and add it to these.": "Кесте скриншотқа толық сыймады: оның шетінен тыс сағаттар мен күндер мұнда жоқ. Қалған бөлігінің скриншотын түсіріп, осы сабақтарға қосыңыз."
  },
  "answers": {
   " along Block {block}": ", {block} блогының бойымен",

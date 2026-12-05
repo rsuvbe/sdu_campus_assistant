@@ -418,12 +418,28 @@ function setupReminders() {
 /* ------------------------------------------------- import a screenshot */
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 let reviewRows = [];
+let cutOff = false;
 let shotUrl = null;
 
 function openImport() {
   importStep("pick");
   $("#im-file").value = "";
   openDialog($("#import"));
+  // the text reader (about 4 MB, once) loads while the screenshot is chosen
+  warmReader().catch(() => { reader = null; });
+}
+
+/* The text reader, started as the dialog opens and kept until a reading ends.
+   `onReaderLog` is where its progress goes, set by the reading under way. */
+let reader = null;
+let onReaderLog = () => {};
+function warmReader() {
+  reader ??= loadScript(TESSERACT).then(async () => {
+    const worker = await Tesseract.createWorker("eng", 1, { logger: (m) => onReaderLog(m) });
+    await worker.setParameters({ tessedit_pageseg_mode: "11" });
+    return worker;
+  });
+  return reader;
 }
 $("#open-import").addEventListener("click", openImport);
 $("#im-again").addEventListener("click", () => { importStep("pick"); $("#im-file").value = ""; });
@@ -487,7 +503,8 @@ async function readShot(file) {
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(img, 0, 0);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // a screenshot of the portal in a dark mode is turned back to light first
+    const pixels = ScheduleOCR.undark(ctx.getImageData(0, 0, canvas.width, canvas.height));
 
     const found0 = ScheduleOCR.findGrid(pixels);
     if (!found0) throw new Error(t("no timetable table found in it. Take the screenshot of the portal's Course Schedule, with the whole table in view"));
@@ -499,30 +516,35 @@ async function readShot(file) {
     const x0 = Math.max(0, Math.floor(found0.xs[0]) - pad), y0 = Math.max(0, Math.floor(found0.ys[0]) - pad);
     const x1 = Math.min(canvas.width, Math.ceil(found0.xs[found0.xs.length - 1]) + pad + 1);
     const y1 = Math.min(canvas.height, Math.ceil(found0.ys[found0.ys.length - 1]) + pad + 1);
-    const table = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+    const table = ScheduleOCR.crop(pixels, x0, y0, x1 - x0, y1 - y0);
+    // a table that runs off the picture (a phone held sideways, a short screen)
+    // is read as far as it goes, and the review says the rest wasn't in it
+    cutOff = ScheduleOCR.runsOff(pixels, found0);
+    // or it ends at the picture's edge before the portal's last hour (21:30) does
+    const atEdge = y1 >= canvas.height - 1 - pad;
     const grid = { xs: found0.xs.map((x) => x - x0), ys: found0.ys.map((y) => y - y0) };
     /* Small text reads better larger, by a whole factor, which keeps every
        letter's strokes the same width. How much larger depends on the picture:
-       a sharp one from a computer reads best about 1600 pixels across, one
-       blurred by a phone's zoom about 2400. The table is read at both, and the
-       reading with more classes, and more rooms that look like rooms, is kept. */
-    const scales = [...new Set([1600, 2400].map((n) => Math.max(1, Math.min(4, Math.round(n / table.width)))))];
+       one blurred by a phone's zoom reads best about 2400 pixels across, a sharp
+       one from a computer about 1600. The first reading is kept when every class
+       in it has a room that looks like one and its group; otherwise the table is
+       read at the other size too, and the better reading kept. */
+    const scales = [...new Set([2400, 1600].map((n) => Math.max(1, Math.min(4, Math.round(n / table.width)))))];
+    const inks = ScheduleOCR.inkMap(table);
 
     progress(0.08, t("Loading the text reader (once, about 4 MB)…"));
-    await loadScript(TESSERACT);
     let pass = 0;
-    worker = await Tesseract.createWorker("eng", 1, {
-      logger: (m) => {
-        const share = 0.65 / scales.length, from = 0.25 + pass * share;
-        const n = Math.round(((pass + m.progress) / scales.length) * 100);
-        if (m.status === "recognizing text") progress(from + m.progress * share, t("Reading the timetable… {n}%", { n }));
-        else if (/load/.test(m.status)) progress(0.08 + (m.progress || 0) * 0.17);
-      },
-    });
-    await worker.setParameters({ tessedit_pageseg_mode: "11" });
+    onReaderLog = (m) => {
+      const share = 0.65 / scales.length, from = 0.25 + pass * share;
+      const n = Math.round(((pass + m.progress) / scales.length) * 100);
+      if (m.status === "recognizing text") progress(from + m.progress * share, t("Reading the timetable… {n}%", { n }));
+      else if (/load/.test(m.status)) progress(0.08 + (m.progress || 0) * 0.17);
+    };
+    worker = await warmReader();
+    reader = null;   // this reading has it now, and ends it
     let best = null;
     for (const scale of scales) {
-      const ready = ScheduleOCR.prepare(table, scale);
+      const ready = ScheduleOCR.prepare(table, scale, inks);
       const big = document.createElement("canvas");
       big.width = ready.width;
       big.height = ready.height;
@@ -533,8 +555,10 @@ async function readShot(file) {
       read.score = ScheduleOCR.score(read.classes);
       if (!best || read.score > best.score) best = read;
       pass++;
+      if (read.classes.length && read.score === read.classes.length * 2.5) break;   // clean: no need
     }
     const { classes: found, problem } = best;
+    if (atEdge && best.lastHour && best.lastHour < "21:30") cutOff = true;
     if (problem) throw new Error(t(problem).replace(/\.$/, "").toLowerCase());
     if (!found.length) throw new Error(t("no classes found in the table"));
 
@@ -546,7 +570,9 @@ async function readShot(file) {
     const rooms = res.ok ? await res.json() : found.map((c) => ({ on_campus: false, room_value: c.room, where: "" }));
     // a room that isn't in the directory can't be saved (US17): that class waits
     // unticked until a room from the list is chosen for it
-    reviewRows = found.map((c, i) => ({ ...c, ...rooms[i], keep: !!rooms[i].on_campus }));
+    // and two hours of one class the server found in one room (a hall read "I 110"
+    // in one hour and "I 111" in the next) are one class again
+    reviewRows = ScheduleOCR.join(found.map((c, i) => ({ ...c, ...rooms[i], keep: !!rooms[i].on_campus })));
     showReview();
   } catch (err) {
     importStep("pick");
@@ -554,6 +580,7 @@ async function readShot(file) {
     lead.dataset.text ??= lead.innerHTML;
     lead.innerHTML = `<span class="form-error">${esc(t("Couldn't read it: {error}.", { error: err.message }))}</span> ${lead.dataset.text}`;
   } finally {
+    onReaderLog = () => {};
     if (worker) worker.terminate();
   }
 }
@@ -565,7 +592,8 @@ function showReview() {
   $("#im-found").textContent = tn(n, "Found {n} class. Check them against your screenshot and put right anything read wrong.",
     "Found {n} classes. Check them against your screenshot and put right anything read wrong.")
     + (away ? " " + tn(away, "{n} room isn't in the room directory (an online class, another building): choose a room from the list to keep it, or leave it out.",
-      "{n} rooms aren't in the room directory (an online class, another building): choose a room from the list to keep them, or leave them out.") : "");
+      "{n} rooms aren't in the room directory (an online class, another building): choose a room from the list to keep them, or leave them out.") : "")
+    + (cutOff ? " " + t("The table runs off the edge of the screenshot, so the hours or days past it aren't here. Take another screenshot of the rest and add it to these.") : "");
   $("#im-shot").innerHTML = `<img src="${shotUrl}" alt="${esc(t("Your screenshot"))}">`;
   $("#im-mode").hidden = !classes.length;
   $("#im-error").hidden = true;

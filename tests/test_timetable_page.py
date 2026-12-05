@@ -339,7 +339,8 @@ def test_the_reader_puts_each_cell_in_its_day_and_hour_and_joins_a_class_over_tw
     found = run_reader(f"console.log(JSON.stringify(O.readTable({json.dumps(words)}, {json.dumps(grid)}, 1)))")
     assert found["problem"] is None
     assert found["classes"] == [
-        {"subject": "INF 304", "section": "04-P", "room": "1 F202", "day": 0, "start": "08:30", "end": "09:20"},
+        # the icon crumb "1" before F202 is dropped
+        {"subject": "INF 304", "section": "04-P", "room": "F202", "day": 0, "start": "08:30", "end": "09:20"},
         {"subject": "CSS 280", "section": "02-P", "room": "VR 93", "day": 0, "start": "18:30", "end": "19:20"},
         {"subject": "INF 376", "section": "03-N", "room": "11202", "day": 1, "start": "09:30", "end": "11:20"},
         {"subject": "INF 451", "section": "15-P", "room": "F304", "day": 3, "start": "11:30", "end": "12:20"},
@@ -585,3 +586,86 @@ def test_of_two_readings_the_one_with_real_rooms_wins():
     """
     good, split = run_reader(script)
     assert good > split
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_a_dark_mode_screenshot_is_turned_back_to_light():
+    """Samsung Internet's dark mode swaps the portal's light and dark and keeps its
+    colours: the paper black, the lines dark gold, the course a light blue that
+    turns back into a near-black navy."""
+    script = """
+      const w = 3, h = 1, data = new Uint8ClampedArray([18, 18, 18, 255,  110, 70, 0, 255,  223, 223, 255, 255]);
+      const u = O.undark({ width: w, height: h, data });
+      const p = O.prepare(u, 1);
+      console.log(JSON.stringify({ paper: [...u.data.slice(0, 3)], line: [...u.data.slice(4, 7)], ink: p.data[8],
+                                   light: O.undark({ width: 1, height: 1, data: new Uint8ClampedArray([250, 250, 250, 255]) }).data[0] }));
+    """
+    out = run_reader(script)
+    assert out["paper"] == [237, 237, 237]
+    assert out["line"][0] > 215 and out["line"][2] < 160      # the portal's yellow again
+    assert out["ink"] == 0                                      # the course is writing
+    assert out["light"] == 250                                  # a light picture is left alone
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_a_header_misread_lower_in_the_table_doesnt_move_the_header():
+    """An icon's crumbs read as "mo" in two cells don't make a header of their row."""
+    grid, words = portal_words(cells={(1, 0): ["INF 304 [04-P]", ": F202"], (2, 7): ["INF 304 [01-N] mo", ": I 110"],
+                                      (2, 8): ["INF 304 [01-N] mo", ": I 110"]},
+                               times={0: ("08:30", "09:20"), 7: ("15:30", "16:20")})
+    found = run_reader(f"console.log(JSON.stringify(O.readTable({json.dumps(words)}, {json.dumps(grid)}, 1)))")
+    assert [(c["subject"], c["day"], c["start"]) for c in found["classes"]] == [("INF 304", 0, "08:30"), ("INF 304", 1, "15:30")]
+
+
+@pytest.mark.parametrize("read, room", [("221", "E221"), ("ri] 301", "I301"), ("nr F202", "F202")])
+def test_a_room_read_short_or_with_crumbs_is_still_found(read, room):
+    assert index.read_room(read, 40)["room_value"] == room
+
+
+def test_a_bare_number_several_blocks_have_is_left_to_choose():
+    assert index.read_room("301", 40)["on_campus"] is False
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_every_script_of_the_site_parses():
+    """A slip in a script stops the whole page; it is caught here, not on the site."""
+    for js in sorted(STATIC.glob("*.js")):
+        out = subprocess.run([NODE, "--check", str(js)], capture_output=True, text=True, timeout=60)
+        assert out.returncode == 0, f"{js.name}: {out.stderr}"
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_two_hours_in_one_hall_read_as_its_two_rooms_are_one_class():
+    """The server knows "I 110" and "I 111" are one hall; a room it didn't know
+    whose number ends the other's ("a 202" by I202) is that room."""
+    script = """
+      const row = (start, end, room_value, on_campus, extra = {}) =>
+        ({ subject: "INF 304", section: "01-N", day: 1, start, end, room: room_value, room_value, on_campus, keep: on_campus, ...extra });
+      const out = O.join([row("14:30", "15:20", "I110/I111", true), row("15:30", "16:20", "I110/I111", true),
+                          { ...row("09:30", "10:20", "a 202", false), subject: "INF 376" }, { ...row("10:30", "11:20", "I202", true), subject: "INF 376" },
+                          row("18:30", "19:20", "I110/I111", true)]);
+      console.log(JSON.stringify(out.map((c) => [c.subject, c.start, c.end, c.room_value, c.keep])));
+    """
+    assert run_reader(script) == [["INF 376", "09:30", "11:20", "I202", True],
+                                  ["INF 304", "14:30", "16:20", "I110/I111", True],
+                                  ["INF 304", "18:30", "19:20", "I110/I111", True]]
+
+
+@pytest.mark.skipif(not NODE, reason="Node isn't installed")
+def test_a_table_running_off_the_picture_is_noticed():
+    """Held sideways, a phone shows only the morning: the columns' borders go on
+    past the last row's line to the bottom edge. A whole table has paper below it."""
+    script = """
+      const make = (h, bottom) => {
+        const w = 120, data = new Uint8ClampedArray(w * h * 4).fill(255);
+        const put = (x, y) => { const i = (y * w + x) * 4; data[i] = 250; data[i + 1] = 209; data[i + 2] = 99; };
+        for (const x of [10, 40, 70, 100]) for (let y = 10; y <= Math.min(h - 1, bottom); y++) put(x, y);
+        for (const y of [10, 40, 70]) for (let x = 10; x <= 100; x++) put(x, y);
+        return { width: w, height: h, data };
+      };
+      const cut = make(90, 999), whole = make(200, 70);
+      console.log(JSON.stringify([O.runsOff(cut, O.findGrid(cut)), O.runsOff(whole, O.findGrid(whole))]));
+    """
+    cut, whole = run_reader(script)
+    assert cut is True
+    assert whole is False

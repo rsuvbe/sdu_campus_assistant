@@ -102,7 +102,7 @@ CYR_TO_LAT = str.maketrans({"б": "b", "с": "c", "д": "d", "е": "e", "ф": "f
                             "н": "h", "и": "i", "і": "i"})
 # What an OCR reads in place of a block letter: an I as a 1, an l, a bar, or the
 # house icon's crumbs before it as an S or a T; a D as a 0, a B as an 8.
-OCR_LOOKALIKES = {"1": "I", "L": "I", "|": "I", "!": "I", "J": "I", "T": "I", "S": "IB",
+OCR_LOOKALIKES = {"1": "I", "L": "I", "|": "I", "!": "I", "J": "I", "T": "I", "]": "I", "[": "I", "S": "IB",
                   "0": "D", "O": "D", "8": "B", "6": "G", "E": "F", "F": "E", "H": "I"}
 # a block letter B-I, not glued to a preceding letter, then 3 digits
 CODE_RE = re.compile(r"(?<![^\W\d_])([b-i])\s?-?\s?(\d{3})(?!\d)")
@@ -668,6 +668,10 @@ class CampusIndex:
         if room:
             return room
         compact = re.sub(r"\s+", "", (text or "")).upper()
+        if re.fullmatch(r"\d{3}", compact):
+            # the block letter lost altogether ("221"): a number only one block has is that room
+            found = [r for r in (self.directory_room(b + compact) for b in "BCDEFGHI") if r]
+            return found[0] if len(found) == 1 else None
         match = re.search(r"(.)(\d{3})$", compact)
         if not match:
             return None

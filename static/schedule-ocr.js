@@ -101,7 +101,15 @@
      portal writes in blue (the course) and grey (the group, the room, the hours);
      the house and the teacher are coloured pictures, and go, so that "I 301"
      isn't read as "A:1301". */
-  function prepare(img, scale) {
+  /* Every pixel's ink, once: a picture read at two sizes needs it twice. */
+  function inkMap(img) {
+    const { width: w, height: h } = img;
+    const ink = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ink[y * w + x] = inkAt(img, x, y);
+    return ink;
+  }
+
+  function prepare(img, scale, inks = inkMap(img)) {
     const { width: w, height: h } = img;
     const W = Math.round(w * scale), H = Math.round(h * scale);
     const out = new Uint8ClampedArray(W * H * 4);
@@ -115,7 +123,7 @@
         // bilinear over the four neighbours' ink, so the letters stay smooth
         for (const [dx, dy, wt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)],
                                     [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
-          ink += wt * inkAt(img, x0 + dx, y0 + dy);
+          ink += wt * inks[Math.min(h - 1, Math.max(0, y0 + dy)) * w + Math.min(w - 1, Math.max(0, x0 + dx))];
         }
         // shades, not black and white: the reader draws its own line between
         // letter and paper, and a blurred letter keeps its shape in grey
@@ -154,12 +162,16 @@
 
   /* The portal's link blue, the lighter blues ClearType draws its edges in, and
      the navy a phone's zoomed-out screenshot turns it into, (96, 96, 150): bluer
-     than red and green by a clear margin. The light blue of the header's fill
+     than red and green by a clear margin, down to the near-black navy of a dark
+     mode turned back (10, 10, 90). The light blue of the header's fill
      (220, 240, 250) isn't, nor is the house icon's dark (0, 28, 47). */
-  const isBlue = (r, g, b) => b > 90 && b - Math.max(r, g) >= 25;
+  const isBlue = (r, g, b) => b > 60 && b - Math.max(r, g) >= 25;
 
   function inkOf(r, g, b) {
     const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    /* near-black navy, red and green alike (0, 0, 32): the course's blue in a dark
+       mode turned back. The house icon's dark has more green than red (0, 28, 47) */
+    if ((r + g + b) / 3 < 70 && b - Math.max(r, g) >= 20 && Math.abs(r - g) < 12) return 1;
     if (hi - lo < 28) return Math.max(0, Math.min(1, (215 - (r + g + b) / 3) / 110));   // grey
     // blue: as dark as it is, or as blue (a bright blue is light, but it is ink)
     if (isBlue(r, g, b)) return Math.max(0, Math.min(1, Math.max((b - r) / 160, (215 - (r + g + b) / 3) / 110)));
@@ -181,22 +193,22 @@
     const ws = words.map((w) => ({
       text: String(w.text || "").trim(),
       x: (w.bbox.x0 + w.bbox.x1) / 2 / scale, y: (w.bbox.y0 + w.bbox.y1) / 2 / scale,
-      top: w.bbox.y0 / scale,
+      top: w.bbox.y0 / scale, left: w.bbox.x0 / scale,
     })).filter((w) => w.text);
     const { xs, ys } = grid;
     const colOf = (x) => xs.findIndex((v, i) => i < xs.length - 1 && x > v && x < xs[i + 1]);
     const rowOf = (y) => ys.findIndex((v, i) => i < ys.length - 1 && y > v && y < ys[i + 1]);
 
-    // the header row: the one where the day names are
+    /* the header row: the one where most of the day names are. An icon's crumbs
+       read as "mo" down in the table don't make another header */
+    const named = ws.map((w) => ({ w, key: w.text.toLowerCase().replace(/[^a-z]/g, "") }))
+      .filter(({ w, key }) => key in DAY_KEYS && colOf(w.x) > 0 && w.text.length <= 4);
+    const perRow = {};
+    named.forEach(({ w }) => { perRow[rowOf(w.y)] = (perRow[rowOf(w.y)] || 0) + 1; });
+    const headerRow = named.length
+      ? +Object.keys(perRow).sort((a, b) => perRow[b] - perRow[a] || a - b)[0] : -1;
     const days = {};
-    let headerRow = -1;
-    for (const w of ws) {
-      const key = w.text.toLowerCase().replace(/[^a-z]/g, "");
-      if (key in DAY_KEYS && colOf(w.x) > 0) {
-        days[colOf(w.x)] = DAY_KEYS[key];
-        headerRow = Math.max(headerRow, rowOf(w.y));
-      }
-    }
+    named.filter(({ w }) => rowOf(w.y) === headerRow).forEach(({ w, key }) => { days[colOf(w.x)] = DAY_KEYS[key]; });
     const nCols = xs.length - 1;
     if (Object.keys(days).length < 2) {
       // no header read: the columns after the hours are Monday onwards
@@ -236,10 +248,11 @@
     });
 
     // each cell: its words in reading order, then what they say. Two words are on
-    // one line when their middles are closer than a tenth of a row: a cell's two
-    // lines are a quarter of a row apart, whatever the screenshot's size
+    // one line when their middles are closer than a fifth of a row: a cell's two
+    // lines are about half a row apart, whatever the screenshot's size, and a
+    // word read a little high or low ("321" under "INF") stays on its line
     const heights = ys.slice(1).map((y, i) => y - ys[i]).sort((a, b) => a - b);
-    const tol = Math.max(3, Math.min(12, heights[heights.length >> 1] / 10));
+    const tol = Math.max(3, Math.min(24, heights[heights.length >> 1] / 5));
     const cells = [];
     for (const row of rows) {
       for (let c = 1; c < nCols; c++) {
@@ -250,7 +263,7 @@
         if (parsed) cells.push({ ...parsed, day: days[c], start: row.start, end: row.end, row: row.r });
       }
     }
-    return { classes: merge(agree(cells)), problem: null };
+    return { classes: merge(agree(cells)), lastHour: rows[rows.length - 1].start, problem: null };
   }
 
   function mode(list) {
@@ -268,7 +281,9 @@
       if (line) line.words.push(w); else out.push({ y: w.y, words: [w] });
     }
     return out.sort((a, b) => a.y - b.y)
-      .map((l) => l.words.sort((a, b) => a.x - b.x).map((w) => w.text).join(" "));
+      // in a line, words in order of where they start: an icon's crumb is read
+      // with a box as wide as the room after it, and its middle is past the room's I
+      .map((l) => l.words.sort((a, b) => (a.left ?? a.x) - (b.left ?? b.x)).map((w) => w.text).join(" "));
   }
 
   /* "INF 304 [04-P]" and ": F202" -> the course, its group and the room. The OCR
@@ -281,7 +296,7 @@
     const code = toLetters(course[1]);
     if (!/^[A-Z]{2,4}$/.test(code)) return null;
     const number = toDigits(course[2].slice(0, 3)) + course[2].slice(3).toUpperCase();
-    const group = /[\[({]\s*([0-9OoIl]{1,2})\s*[-–—~.,_]?\s*([A-Za-z0-9?]{1,2})\s*[\])}]?/.exec(text);
+    const group = /[\[({]\s*([0-9OoIil|]{1,2})\s*[-–—~.,_]?\s*([A-Za-z0-9?]{1,2})\s*[\])}]?/.exec(text);
     let section = null;
     if (group) {
       /* the portal's groups end in P (practice) or N (lecture). The closing bracket
@@ -299,7 +314,7 @@
 
   const toLetters = (s) => s.toUpperCase().replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S")
     .replace(/8/g, "B").replace(/2/g, "Z");
-  const toDigits = (s) => s.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").replace(/S/g, "5")
+  const toDigits = (s) => s.replace(/[Oo]/g, "0").replace(/[Iil|]/g, "1").replace(/S/g, "5")
     .replace(/Z/g, "2").replace(/B/g, "8");
 
   /* The room line: whatever the house icon left behind, a colon, then the room,
@@ -307,7 +322,24 @@
      enough to find it. The text is kept as read; the server matches it against
      the room directory, look-alike characters and icon crumbs included. */
   function roomOf(line) {
-    const clean = line.replace(/^[^:]*:\s*/, "").replace(/^[^A-Za-z0-9]+/, "").trim();
+    /* Block I is one stroke: it is often read as "|", "]", "[" or "!", and that
+       is kept as the I it is, not wiped with the crumbs before it ("| 301") */
+    // the room is after the colon; or before it, when the colon was read a little
+    // lower than the room and came after it ("F305 5:")
+    const afterColon = line.replace(/^[^:]*:\s*/, "");
+    let clean = (afterColon.trim() ? afterColon : line.replace(/:[^:]*$/, "")).replace(/^[|\]\[!]\s*(?=\d{3})/, "I ")
+      .replace(/^[^A-Za-z0-9]+/, "").trim();
+    // the house icon's crumbs read as a short word before the room ("nr F202",
+    // "mo 1110"): gone; a stroke at the end of one, or on its own, right before
+    // the number is block I ("ri] 301", "al 202", "a1 301", "1 301")
+    let room = clean.replace(/^(?:\S*[^\d\s])?[|\]\[!lIi1]\s*(?=\d{3}(?!\d))/, "I ");
+    while (/^\S{1,3}\s+\S/.test(room) && !/^[A-J1|]\s?\d{3}/i.test(room) && !/^VR\b/i.test(room)) {
+      room = room.replace(/^\S{1,3}\s+/, "");
+    }
+    clean = room;
+    // an online room, whatever crumbs came before it ("fn VR 93")
+    const online = /\bVR ?\d{1,3}\b/i.exec(clean);
+    if (online) return online[0].toUpperCase();
     // the comma between two rooms is often read as a dot ("I 110. I 111")
     return clean.split(/[,;.]/)[0].trim().replace(/\s+/g, " ");
   }
@@ -342,6 +374,19 @@
       const likelier = Object.keys(n).filter((k) => k.length === code.length && n[k] > n[code] && apart(k, code) === 1)
         .sort((a, b) => n[b] - n[a])[0];
       return likelier ? { ...c, subject: `${likelier} ${number}` } : c;
+    }).map((c, _, all) => {
+      /* and a digit of the number: the same code, group and room as cells with a
+         number one digit off, read more often ("INF 324" by "INF 321" twice), is that course */
+      if (!c.section || !realRoom(c.room)) return c;
+      const [code, number] = c.subject.split(" ");
+      const n = {};
+      all.forEach((d) => {
+        const [k, num] = d.subject.split(" ");
+        if (k === code && d.section === c.section && realRoom(d.room) && alike(d.room, c.room)) n[num] = (n[num] || 0) + 1;
+      });
+      const likelier = Object.keys(n).filter((k) => k.length === number.length && n[k] > n[number] && apart(k, number) === 1)
+        .sort((a, b) => n[b] - n[a])[0];
+      return likelier ? { ...c, subject: `${code} ${likelier}` } : c;
     });
   }
 
@@ -358,24 +403,27 @@
     return prev[b.length];
   }
 
+  /* rooms as the eye sees them: "I 110" and "1110" are the same writing, the
+     house icon's crumbs before it ("e 1301") aside, and a hall's two rooms read
+     without the comma ("11101111") start with the first */
+  const looks = (r) => {
+    const s = r.toUpperCase().replace(/\s+/g, "").replace(/[IL|]/g, "1").replace(/O/g, "0");
+    return (/[A-Z]?\d{3,}/.exec(s) || [s])[0];
+  };
+  const alike = (a, b) => {
+    const [p, q] = [looks(a), looks(b)].sort((x, y) => x.length - y.length);
+    return p === q || (p.length >= 3 && (q.startsWith(p) || q.endsWith(p)));
+  };
+  // a room with no digit in it is what an icon left, not a room
+  const realRoom = (r) => /\d/.test(r || "");
+
   /* An hour cell after an hour cell of the same course, group and room is one
      class that runs over both: INF 376 at 09:30 and at 10:30 is 09:30–11:20. */
   function merge(cells) {
     // a group or a room the OCR missed in one of the two hours doesn't part them
     const same = (a, b) => a.day === b.day && a.subject === b.subject
       && (!a.section || !b.section || a.section === b.section)
-      && (!a.room || !b.room || alike(a.room, b.room));
-    /* rooms as the eye sees them: "I 110" and "1110" are the same writing, the
-       house icon's crumbs before it ("e 1301") aside, and a hall's two rooms read
-       without the comma ("11101111") start with the first */
-    const looks = (r) => {
-      const s = r.toUpperCase().replace(/\s+/g, "").replace(/[IL|]/g, "1").replace(/O/g, "0");
-      return (/[A-Z]?\d{3,}/.exec(s) || [s])[0];
-    };
-    const alike = (a, b) => {
-      const [p, q] = [looks(a), looks(b)].sort((x, y) => x.length - y.length);
-      return p === q || (p.length >= 3 && (q.startsWith(p) || q.endsWith(p)));
-    };
+      && (!realRoom(a.room) || !realRoom(b.room) || alike(a.room, b.room));
     const sorted = [...cells].sort((a, b) => a.day - b.day || a.row - b.row);
     const out = [];
     for (const c of sorted) {
@@ -384,12 +432,96 @@
         last.end = c.end;
         last.lastRow = c.row;
         last.section ||= c.section;
-        last.room ||= c.room;
+        if (!realRoom(last.room)) last.room = c.room;
       } else {
         out.push({ ...c, lastRow: c.row });
       }
     }
     return out.map(({ row, lastRow, ...c }) => c);
+  }
+
+  /* A screenshot of the portal in a dark mode (Samsung Internet's, a dark-mode
+     extension) has its light and dark swapped and its colours kept: the paper is
+     black, the yellow lines a dark gold. Swapped back, lightness for lightness,
+     it is the portal as drawn. A picture that is mostly light is left as it is. */
+  function undark(img) {
+    const { data } = img;
+    let sum = 0, n = 0;
+    for (let i = 0; i < data.length; i += 4 * 7) { sum += data[i] + data[i + 1] + data[i + 2]; n += 3; }
+    if (sum / n >= 110) return img;
+    const out = new Uint8ClampedArray(data.length);
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      // the lightness (max + min) / 2 mirrored, hue and saturation kept
+      const shift = 255 - Math.max(r, g, b) - Math.min(r, g, b);
+      out[i] = r + shift; out[i + 1] = g + shift; out[i + 2] = b + shift; out[i + 3] = 255;
+    }
+    return { width: img.width, height: img.height, data: out };
+  }
+
+  // a part of a picture, as a picture of its own
+  function crop(img, x0, y0, w, h) {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const from = ((y + y0) * img.width + x0) * 4;
+      data.set(img.data.subarray(from, from + w * 4), y * w * 4);
+    }
+    return { width: w, height: h, data };
+  }
+
+  /* Whether the table runs off the picture: its column borders go on past its
+     last row's line to the bottom edge (a phone held sideways), or its row
+     borders past its last column to the right edge. */
+  function runsOff(img, grid) {
+    const { width: w, height: h } = img;
+    const { xs, ys } = grid;
+    const on = (x, y, across) => isLine(px(img, x, y), (k) => {
+      const X = across ? x + k : x, Y = across ? y : y + k;
+      return X >= 0 && X < w && Y >= 0 && Y < h ? px(img, X, Y) : null;
+    });
+    const share = (xs0, from, to, vertical) => {
+      if (to - from < 4) return 0;
+      let hit = 0, n = 0;
+      for (const v of xs0) {
+        for (let t = from; t < to; t++) {
+          const x = Math.round(vertical ? v : t), y = Math.round(vertical ? t : v);
+          // the border may be a pixel either side of where it was found
+          if ([-1, 0, 1].some((d) => (vertical ? on(x + d, y, true) : on(x, y + d, false)))) hit++;
+          n++;
+        }
+      }
+      return hit / n;
+    };
+    const inner = (list) => list.slice(1, -1);
+    const down = share(inner(xs), Math.ceil(ys[ys.length - 1]) + 3, h, true);
+    const right = share(inner(ys), Math.ceil(xs[xs.length - 1]) + 3, w, false);
+    return down > 0.6 || right > 0.6;
+  }
+
+  /* Classes back from the server, which knows its rooms (`room_value`, `on_campus`):
+     a class that ends and one that starts after the break, the same course in the
+     same room, are one. A room the server didn't know is the same as one it did
+     when its number is the end of that room's ("a 202" and I202). */
+  function join(rows) {
+    const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+    const digits = (r) => (String(r || "").match(/\d{3}/) || [""])[0];
+    const sameRoom = (a, b) => a.room_value === b.room_value
+      || (a.on_campus !== b.on_campus && digits(a.room_value) && digits(a.room_value) === digits(b.room_value));
+    const sorted = [...rows].sort((a, b) => a.day - b.day || mins(a.start) - mins(b.start));
+    const out = [];
+    for (const c of sorted) {
+      const last = out[out.length - 1];
+      const gap = last ? mins(c.start) - mins(last.end) : -1;
+      if (last && last.day === c.day && last.subject === c.subject && gap >= 0 && gap <= 15
+          && (!last.section || !c.section || last.section === c.section) && sameRoom(last, c)) {
+        last.end = c.end;
+        last.section ||= c.section;
+        if (!last.on_campus && c.on_campus) Object.assign(last, { room: c.room, room_value: c.room_value, where: c.where, on_campus: true, keep: c.keep });
+      } else {
+        out.push({ ...c });
+      }
+    }
+    return out;
   }
 
   /* How good a reading is, to tell two readings of one picture apart: a class
@@ -401,7 +533,7 @@
     return classes.reduce((n, c) => n + (roomish(c.room) ? 2 : -0.5) + (c.section ? 0.5 : 0), 0);
   }
 
-  const api = { findGrid, prepare, readTable, parseCell, roomOf, merge, agree, score };
+  const api = { findGrid, prepare, inkMap, undark, crop, readTable, parseCell, roomOf, merge, agree, join, runsOff, score };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.ScheduleOCR = api;
 })(typeof self !== "undefined" ? self : this);
