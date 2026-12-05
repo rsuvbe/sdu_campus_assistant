@@ -302,6 +302,35 @@ class Router:
         self.adj[a].append((b, cost, edge))
         self.adj[b].append((a, cost, edge))
 
+    def mark_spots(self) -> dict[tuple[int, str, str], list[float]]:
+        """Where each stairwell, lift and ramp is stepped onto (floor, kind, name): the
+        sheets draw some in a room's corner, where the walk joins them at the corridor
+        beside it; the map draws the mark there, on the floor you walk on."""
+        if getattr(self, "_spots", None) is None:
+            self._spots = {(node["floor"], node["kind"], node["name"]): [node["x"], node["y"]]
+                           for node in self.nodes.values()
+                           if node["kind"] in ("stairs",) + STEP_FREE_LINKS and node.get("name")}
+        return self._spots
+
+    def exit_passages(self) -> dict[tuple[int, str], dict]:
+        """For each door out (floor, name): the point inside the building the walk to it
+        leaves from (the nearest place it is joined to: the end of a wing, the central
+        corridor, the open floor), so the map can draw the passage out to the door
+        instead of a door standing on its own outside, and its key, to start a route
+        from it."""
+        out = {}
+        for key, ex in self.exits.items():
+            node = self.nodes[ex["node"]]
+            mark = node.get("mark") or (node["x"], node["y"])
+            near = [self.nodes[m] for m, _, _ in self.adj[ex["node"]]]
+            near = [p for p in near if math.hypot(p["x"] - mark[0], p["y"] - mark[1]) > 1]
+            if not near:          # the door is where the corridor ends: nothing to draw out to it
+                out[(node["floor"], ex["name"])] = {"key": key}
+                continue
+            p = min(near, key=lambda p: math.hypot(p["x"] - mark[0], p["y"] - mark[1]))
+            out[(node["floor"], ex["name"])] = {"from": [p["x"], p["y"]], "key": key}
+        return out
+
     def _pt(self, nid: str) -> tuple[float, float]:
         n = self.nodes[nid]
         return (n["x"], n["y"])

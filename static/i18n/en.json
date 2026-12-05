@@ -557,7 +557,9 @@
   "Staff WC": "Staff WC",
   "Star": "Star",
   "Starred": "Starred",
+  "Start a route from {exit}": "Start a route from {exit}",
   "Starting from": "Starting from",
+  "Starting from {exit}. Now ask where to.": "Starting from {exit}. Now ask where to.",
   "Starts": "Starts",
   "Step by step": "Step by step",
   "Step-free": "Step-free",
@@ -631,6 +633,7 @@
   "What is wrong? Say where {place} really is, or what you found there.": "What is wrong? Say where {place} really is, or what you found there.",
   "Where is D103?": "Where is D103?",
   "Where is my next class?": "Where is my next class?",
+  "Where to from {exit}?": "Where to from {exit}?",
   "Whole campus": "Whole campus",
   "Why nothing needs changing (whoever reported it sees this on their profile)": "Why nothing needs changing (whoever reported it sees this on their profile)",
   "Wi-Fi Zone": "Wi-Fi Zone",
@@ -743,6 +746,7 @@
    "{count} of {n} upcoming events"
   ],
   "{day} {month} at {time}": "{day} {month} at {time}",
+  "{exit}: start a route from here": "{exit}: start a route from here",
   "{name} isn't pinned to a room yet, so there's nothing to show on the plan.": "{name} isn't pinned to a room yet, so there's nothing to show on the plan.",
   "{n} class a week": [
    "{n} class a week",

@@ -842,7 +842,39 @@ function renderCard(d) {
     showResultOnMap(d);
   });
   wireTrip(card, d);
+  card.sduAnswer = d;
+  // a door out pressed before this question: the route starts there
+  if (state.pendingStart && card.querySelector(".trip")) {
+    const from = state.pendingStart;
+    clearPendingStart();
+    loadTrip(card, d, from);
+  }
   return card;
+}
+
+/* ------------------------------------------------------------ a door out as the start */
+// Pressing a door out on the plan starts a route from it: to the place on screen when
+// there is one, otherwise to the next place asked for.
+function startFromExit(lm) {
+  const from = lm.en || lm.name;
+  const card = document.querySelector("#log .turn:not(.past) article.answer");
+  if (card?.sduAnswer && card.querySelector(".trip")) {
+    loadTrip(card, card.sduAnswer, from);
+    return;
+  }
+  state.pendingStart = from;
+  const q = $("#q");
+  if (!q.dataset.placeholder) q.dataset.placeholder = q.placeholder;
+  q.placeholder = t("Where to from {exit}?", { exit: lm.name });
+  showStageMsg(t("Starting from {exit}. Now ask where to.", { exit: lm.name }));
+  if (handset()) setSnap("half");
+  q.focus();
+}
+
+function clearPendingStart() {
+  state.pendingStart = null;
+  const q = $("#q");
+  if (q.dataset.placeholder) { q.placeholder = q.dataset.placeholder; delete q.dataset.placeholder; }
 }
 
 
@@ -1132,6 +1164,16 @@ function buildFloor(floor, host) {
     el("polygon", { points: path(a.points) }, walls);
     el("polygon", { points: path(a.points) }, slab);
   });
+  // a door out is reached by a passage from inside (a wing's end, the corridor, the open
+  // floor): drawn as a short corridor of its own, walls and all, so the door stands at the
+  // end of the building instead of on its own outside. Inside the building it is hidden
+  // under the floor; its open end is the doorway.
+  floor.landmarks.filter((lm) => lm.type === "exit" && lm.from).forEach((lm) => {
+    const pts = `${lm.from[0]},${lm.from[1]} ${lm.x},${lm.y}`;
+    el("polyline", { class: "passage", points: pts, "stroke-width": floor.spine_half * 2 + 6 }, walls);
+    slab.insertBefore(el("polyline", { class: "passage", points: pts, "stroke-width": floor.spine_half * 2 }, slab),
+                      slab.firstChild);
+  });
   floor.volumes.forEach((v) => el("polygon", { class: "volume", points: path(v.points) }, shell));
   floor.spines.forEach((s) => el("rect", {
     class: "spine", x: s.x - floor.spine_half, y: s.y0,
@@ -1214,11 +1256,46 @@ function buildFloor(floor, host) {
 
   // exits, stairs, lifts and ramps are drawn; amenities like the Wi-Fi zone are already part of the plan
   const markIcon = { stairs: "#i-stairs", elevator: "#i-lift", ramp: "#i-ramp", level: "#i-ramp" };
-  floor.landmarks.filter((lm) => lm.type !== "amenity").forEach((lm) => {
-    const g = el("g", { class: `mark ${lm.type}` }, marks);
-    el("rect", { x: lm.x - 13, y: lm.y - 13, width: 26, height: 26, rx: 3 }, g);
-    el("use", { href: markIcon[lm.type] || "#i-exit", x: lm.x - 9, y: lm.y - 9, width: 18, height: 18 }, g);
-    el("title", {}, g).textContent = lm.type === "level" ? t("Ramp {where}", { where: lm.name }) : lm.name;
+  // marks that would sit on one another (a stairwell and the door beside it at a wing's
+  // end) are moved apart, a little each, until none overlaps
+  const placed = floor.landmarks.filter((lm) => lm.type !== "amenity")
+    .map((lm) => ({ lm, x: lm.draw ? lm.draw[0] : lm.x, y: lm.draw ? lm.draw[1] : lm.y }));
+  const GAP = 30;
+  for (let round = 0; round < 8; round++) {
+    let moved = false;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i], b = placed[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.abs(dx) >= GAP || Math.abs(dy) >= GAP) continue;
+        moved = true;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          const push = (GAP - Math.abs(dx)) / 2 + 0.5, s = dx >= 0 ? 1 : -1;
+          a.x -= s * push; b.x += s * push;
+        } else {
+          const push = (GAP - Math.abs(dy)) / 2 + 0.5, s = dy >= 0 ? 1 : -1;
+          a.y -= s * push; b.y += s * push;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  placed.forEach(({ lm, x, y }) => {
+    const door = lm.type === "exit" && lm.key;
+    const g = el("g", { class: `mark ${lm.type}${door ? " go" : ""}` }, marks);
+    el("rect", { x: x - 13, y: y - 13, width: 26, height: 26, rx: 3 }, g);
+    el("use", { href: markIcon[lm.type] || "#i-exit", x: x - 9, y: y - 9, width: 18, height: 18 }, g);
+    el("title", {}, g).textContent = lm.type === "level" ? t("Ramp {where}", { where: lm.name })
+      : door ? t("{exit}: start a route from here", { exit: capitalise(lm.name) }) : lm.name;
+    if (door) {
+      // a door out starts a route: to what is on screen, or to the next place asked for
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "button");
+      g.setAttribute("aria-label", t("Start a route from {exit}", { exit: lm.name }));
+      const start = () => startFromExit(lm);
+      g.addEventListener("click", start);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); start(); } });
+    }
   });
 
 

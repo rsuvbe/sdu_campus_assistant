@@ -71,6 +71,19 @@ def build_campus(edits: list[dict]) -> tuple[CampusIndex, CampusMap, Router]:
     idx.attach_map(drawing)
     walks = Router(idx, drawing)
     idx.attach_router(walks)
+    # each door out is drawn with the passage it is reached by, and can start a route
+    passages = walks.exit_passages()
+    for floor, plan in drawing.floors.items():
+        for lm in plan["landmarks"]:
+            if lm["type"] == "exit" and (floor, lm.get("en", lm["name"])) in passages:
+                lm.update(passages[(floor, lm.get("en", lm["name"]))])
+    # stairs, lifts and ramps are drawn where the walk steps onto them
+    spots = walks.mark_spots()
+    for floor, plan in drawing.floors.items():
+        for lm in plan["landmarks"]:
+            spot = spots.get((floor, lm["type"], lm.get("en", lm["name"])))
+            if spot and abs(spot[0] - lm["x"]) + abs(spot[1] - lm["y"]) > 1:
+                lm["draw"] = spot
     return idx, drawing, walks
 
 

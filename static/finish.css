@@ -741,3 +741,12 @@ body[data-visitor] .site-nav .nav-week, body[data-visitor] .site-nav .nav-me,
 body[data-visitor] #timetable-link, body[data-visitor] #profile-link,
 body[data-visitor] .bar-profile { display: none !important; }
 
+
+/* a door out: the passage it is reached by (walls in the walls layer, the corridor's floor
+   under the building's), and the door itself, which starts a route when pressed */
+.plan .walls .passage { fill: none; stroke: var(--map-wall); stroke-linecap: butt; stroke-linejoin: round; }
+.plan .slab .passage { fill: none; stroke: var(--map-hall); stroke-linecap: butt; stroke-linejoin: round; }
+.plan .mark.go { cursor: pointer; }
+.plan .mark.go rect { transition: stroke var(--fast) var(--ease), stroke-width var(--fast) var(--ease); }
+.plan .mark.go:hover rect, .plan .mark.go:focus-visible rect { stroke: var(--dest); stroke-width: 4; }
+.plan .mark.go:focus { outline: none; }

@@ -1896,6 +1896,11 @@ class CampusIndex:
                                               "role": hl["role"], "x": point["x"], "y": point["y"]})
         if landmark:
             point = self.map.to_map(room["sheet_id"], landmark["x"], landmark["y"])
+            # drawn where the walk steps onto it, as the map draws the mark (Router.mark_spots)
+            spot = self.router.mark_spots().get((room["floor_number"], landmark["type"], landmark["name"])) if (
+                self.router and point) else None
+            if spot:
+                point = spot
             if point:
                 payload["landmark"] = {"name": t(landmark["name"]), "type": landmark["type"],
                                        "x": point[0], "y": point[1]}

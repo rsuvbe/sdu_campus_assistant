@@ -559,7 +559,9 @@
   "Staff WC": "Туалет для сотрудников",
   "Star": "В избранное",
   "Starred": "Избранное",
+  "Start a route from {exit}": "Начать маршрут от: {exit}",
   "Starting from": "Откуда",
+  "Starting from {exit}. Now ask where to.": "Старт: {exit}. Теперь спросите, куда идти.",
   "Starts": "Начало",
   "Step by step": "Шаг за шагом",
   "Step-free": "Без ступенек",
@@ -633,6 +635,7 @@
   "What is wrong? Say where {place} really is, or what you found there.": "Что не так? Напишите, где на самом деле {place} или что вы там нашли.",
   "Where is D103?": "Где D103?",
   "Where is my next class?": "Где моя следующая пара?",
+  "Where to from {exit}?": "Куда идти от: {exit}?",
   "Whole campus": "Весь кампус",
   "Why nothing needs changing (whoever reported it sees this on their profile)": "Почему ничего менять не нужно (автор жалобы увидит это в своём профиле)",
   "Wi-Fi Zone": "Wi-Fi зона",
@@ -746,6 +749,7 @@
    "{count} из {n} ближайших мероприятий"
   ],
   "{day} {month} at {time}": "{day} {month} в {time}",
+  "{exit}: start a route from here": "{exit}: начать маршрут отсюда",
   "{name} isn't pinned to a room yet, so there's nothing to show on the plan.": "{name} пока не привязан к аудитории, поэтому на плане показать нечего.",
   "{n} class a week": [
    "{n} пара в неделю",
